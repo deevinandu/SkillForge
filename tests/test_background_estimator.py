@@ -199,7 +199,7 @@ def table(scene):
     return t
 
 
-HIGH_OPEN = ([0.45, 0.0, 0.35], 0.075)  # the view is clear: fingers open, hand high
+HIGH_OPEN = ([0.30, 0.30, 0.35], 0.075)  # the view is clear: fingers open, hand high and off to the side
 
 
 def test_a_slipped_can_is_found_where_it_landed():
@@ -260,3 +260,46 @@ def test_a_measurement_from_before_a_grasp_is_not_applied():
     t.version += 1  # ... then a grasp or release happened
     t.estimate([], obs_w([0.45, 0.0, 0.10], 0.075))  # (view not clear: no new measurement)
     assert np.allclose(t.pos["a"], [0.40, 0.0, 0.042])
+
+
+def test_the_held_offset_is_taken_at_the_grasp_not_when_the_width_reading_arrives():
+    """Lab trial 10 (2026-11-28 17:20): the width reading said 'closed on a can' 6-10 steps after
+    the grip, with the lift already 21-22 mm up. Booked from there, each can was ~2 cm low and was
+    released ~2 cm above its spot."""
+    t = table([(0.40, 0.0, 0.042, 0), (0.50, 0.0, 0.042, 0)])
+    t.estimate([], obs_w([0.40, 0.0, 0.30], 0.075))
+    t.estimate([], obs_w([0.40, 0.0, 0.0505], 0.075))  # down over a: the grasp
+    t.estimate([], obs_w([0.40, 0.0, 0.0505], 0.070))  # fingers closing (reading lags)
+    t.estimate([], obs_w([0.40, 0.0, 0.0610], 0.065))  # lift under way, reading still 'open'
+    out = t.estimate([], obs_w([0.40, 0.0, 0.0716], 0.051))  # reading arrives 21 mm up
+    assert t.held == "a"
+    np.testing.assert_allclose(out["a"].pos, [0.40, 0.0, 0.042 + (0.0716 - 0.0505)], atol=1e-9)  # lifted with the hand
+    out = t.estimate([], obs_w([0.45, 0.10, 0.2005], 0.051))  # carried
+    np.testing.assert_allclose(out["a"].pos, [0.45, 0.10, 0.192], atol=1e-9)  # can - hand as at the grasp
+
+
+def test_a_can_under_the_arm_does_not_move_to_a_ghost():
+    """Lab trial 10: the arm passed over can 6; two measurements in a row found a ghost outside the
+    workspace and the record jumped there, and the skill reached for it (safety:workspace)."""
+    scene = [(0.40, 0.0, 0.042, 0), (0.566, -0.155, 0.042, 0)]
+    t = table(scene)
+    t.estimate([], obs_w(*HIGH_OPEN))
+    scene[:] = [(0.40, 0.0, 0.042, 0), (0.76, -0.251, 0.051, 0)]  # b hidden by the arm; a ghost far off
+    over_b = ([0.552, -0.044, 0.21], 0.075)  # hand high and open (the view counts as clear), arm over b
+    for _ in range(3):
+        out = t.estimate([], obs_w(*over_b))
+    np.testing.assert_allclose(out["b"].pos, [0.566, -0.155, 0.042])
+    assert "perception:moved:b" not in t.events
+    scene[:] = [(0.40, 0.0, 0.042, 0), (0.566, -0.155, 0.042, 0)]  # the arm leaves: b where it was
+    out = t.estimate([], obs_w(*HIGH_OPEN))
+    np.testing.assert_allclose(out["b"].pos, [0.566, -0.155, 0.042])
+
+
+def test_a_knocked_can_away_from_the_arm_still_moves():
+    scene = [(0.40, 0.0, 0.042, 0), (0.566, -0.155, 0.042, 0)]
+    t = table(scene)
+    t.estimate([], obs_w(*HIGH_OPEN))
+    scene[1] = (0.60, -0.25, 0.042, 0)  # b knocked, the arm far from it
+    t.estimate([], obs_w(*HIGH_OPEN))
+    out = t.estimate([], obs_w(*HIGH_OPEN))
+    np.testing.assert_allclose(out["b"].pos, [0.60, -0.25, 0.042])

@@ -269,6 +269,25 @@ def test_check_scope_then_admit(stub_task, tmp_path):
     assert label_confusion(store.all()) == {"agent=general,checked=robot": 1}
 
 
+def test_a_target_can_bring_its_own_env_and_the_improver_gets_it(stub_task, tmp_path):
+    """The same arm in two setups (e.g. lab twin vs plain twin) is checked as two robots: each
+    target is scored, and its lesson applied by an improver, on that target's own env."""
+    store = LessonStore(tmp_path)
+    les = _proposed(store, stub_task)
+    store.set_verification(les.id, True, {})
+    targets = [Target("franka_ideal", stub_task, src(PARTIAL), make_env="skillforge.sim:make_env"),
+               Target("kinova_gen3", stub_task, src(GOOD))]
+    got = []
+
+    def factory(env=None):
+        got.append(env)
+        return LessonImprover([GOOD])
+
+    out = check_scope(store, les.id, targets, make_env=make_env, improver_factory=factory, seeds=range(1000, 1020))
+    assert got == ["skillforge.sim:make_env", None]
+    assert [c.robot for c in out.scope_checks] == ["franka_ideal", "kinova_gen3"]
+
+
 def test_cli_lessons_list_show_admit(stub_task, tmp_path, capsys):
     from skillforge.cli import main
 

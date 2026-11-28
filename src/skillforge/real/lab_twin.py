@@ -1,0 +1,112 @@
+"""The sim twin with the lab cell's gripper timing and held-can bookkeeping, for the improver.
+
+What the lab arm does that the plain twin (`MujocoEnv`) does not (T7 trials 10-11, 2026-11-28):
+- **Slow gripper.** After a close command the width reading starts to drop 5-8 control steps
+  later and settles at +17-20 steps (75 -> 51 mm). `PlaceInOrder` 0.2.0 lifts at +12 steps, so the
+  fingers clamp a can a few mm into the lift and it hangs that much lower in the hand than at the
+  grasp (trial 11: 3.7 mm).
+- **Held cans are booked, not seen.** `TablePerception` reports a held can at hand + (can - hand
+  at the grasp), with the grasp taken as the lowest hand position of the last `GRASP_WINDOW` steps.
+  A can that sits lower in the fingers than at the grasp is therefore booked too high.
+- **No contact force for the skill, and a force stop.** The lab hides the arm's force estimate
+  from skills (`report_contact_force=False`), so `Observation.contact_force` is None; RealEnv
+  stops the arm for the rest of the episode above 20 N (`SafetyLimits.force`, `safety:force`).
+Together: the skill lowered can 1 to where the booking said it would touch down; it touched down
+3.7 mm earlier and the hand pushed it into the table until RealEnv's 20 N force stop (trial 11).
+
+`LabTwinEnv` wraps `MujocoEnv`: gripper commands take effect `grip_delay` steps late; a held
+object (fingers closed to about its width) is observed as the lab books it; contact force is
+hidden from the skill, and a true contact force above `force_limit` ends the episode
+(`safety:force`, terminated), as RealEnv does. Success and every event still come from the TRUE sim state (CLAUDE.md). `grip_delay` is
+calibrated to reproduce trial 11's clamp offset (tests/test_lab_twin.py); nothing else is fitted.
+
+For `skillforge forge --env skillforge.real.lab_twin:make_env`.
+"""
+
+from __future__ import annotations
+
+import copy
+from collections import deque
+
+import numpy as np
+
+from skillforge.contracts import Action, Observation, StepInfo, TaskSpec
+
+GRIP_DELAY = 10  # control steps (0.5 s) between a gripper command and the fingers acting on it; calibrated, see tests
+GRASP_WINDOW = 40  # as TablePerception: the grasp is the lowest hand position of this many steps
+SLACK = 0.005  # metres above an object's width at which the fingers count as closed on it
+FORCE_LIMIT = 20.0  # N, RealEnv's SafetyLimits.force
+
+
+class LabTwinEnv:
+    def __init__(self, task: TaskSpec, grip_delay: int = GRIP_DELAY, force_limit: float = FORCE_LIMIT, **kwargs):
+        from skillforge.sim.mujoco_env import MujocoEnv
+
+        self.env = MujocoEnv(task, **kwargs)
+        self.grip_delay = int(grip_delay)
+        self.force_limit = float(force_limit)
+        self._width = {o.name: 2 * float(o.size[0]) for o in task.scene.objects
+                       if not o.fixed and o.shape == "cylinder"}
+
+    def __getattr__(self, name):  # everything else is the twin's
+        return getattr(self.env, name)
+
+    # -- gripper timing ---------------------------------------------------------------
+
+    def _delayed(self, action: Action) -> Action:
+        self._grip_q.append(float(action.gripper))
+        out = copy.copy(action)
+        out.gripper = self._grip_q[0]  # the command from `grip_delay` steps ago
+        return out
+
+    # -- what the lab's perception reports -----------------------------------------------
+
+    def _view(self, obs: Observation) -> Observation:
+        ee = np.asarray(obs.ee_pos, dtype=float)
+        self._ee_hist.append(ee.copy())
+        width = float(obs.gripper_width)
+        if self._held is None:
+            near = [(float(np.linalg.norm(obs.objects[n].pos - ee)), n) for n in self._width if n in obs.objects]
+            if near:
+                d, n = min(near)
+                if d < 0.05 and 0.004 < width < self._width[n] + SLACK:  # just closed on it
+                    at = min(self._ee_hist, key=lambda e: float(e[2]))
+                    self._held, self._offset = n, self._record[n] - at
+        elif width >= self._width[self._held] + SLACK:  # let go
+            self._held = None
+        objs = dict(obs.objects)
+        for n, st in objs.items():
+            if n == self._held:
+                st = copy.copy(st)
+                st.pos = ee + self._offset
+                objs[n] = st
+            else:
+                self._record[n] = np.asarray(st.pos, dtype=float).copy()
+        out = copy.copy(obs)
+        out.objects = objs
+        out.contact_force = None
+        return out
+
+    # -- SimEnv --------------------------------------------------------------------------
+
+    def reset(self, seed: int) -> Observation:
+        obs = self.env.reset(seed)
+        self._grip_q: deque = deque([0.0] * (self.grip_delay + 1), maxlen=self.grip_delay + 1)
+        self._ee_hist: deque = deque(maxlen=GRASP_WINDOW)
+        self._held: str | None = None
+        self._offset = np.zeros(3)
+        self._record: dict[str, np.ndarray] = {}
+        return self._view(obs)
+
+    def step(self, action: Action) -> tuple[Observation, StepInfo]:
+        obs, info = self.env.step(self._delayed(action))
+        f = obs.contact_force  # the true one, before _view hides it
+        if f is not None and float(np.linalg.norm(f)) > self.force_limit:
+            info = copy.copy(info)
+            info.events = [*info.events, "safety:force"]
+            info.terminated = True
+        return self._view(obs), info
+
+
+def make_env(task: TaskSpec, **kwargs) -> LabTwinEnv:
+    return LabTwinEnv(task, **kwargs)

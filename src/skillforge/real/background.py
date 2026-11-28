@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import threading
 import time
+from collections import deque
 
 import numpy as np
 
@@ -149,6 +150,15 @@ class TablePerception:
       dropped and a measurement is due as soon as the view clears; then the skill's own recovery
       ("re-grasp from wherever the object ended up") has the real position.
     A measurement whose frame was captured before a grasp, release or slip is discarded.
+    - The held can's offset is taken at the grasp: from the LOWEST hand position of the last
+      `grasp_window` steps, not where the hand is when the width reading first says "closed on a
+      can". On the arm that reading came 6-10 steps after the grip, with the lift already 21-22 mm
+      up, so every can was booked ~2 cm low and released ~2 cm above its spot (trial 10,
+      2026-11-28 17:20).
+    - A can the arm hides is unknown, not moved: a measurement does not move the record of a can
+      within `shadow` of the arm's line from the base to the hand when its frame was captured
+      (ASPIRE's rule). On the arm, can 6 hidden by the arm was taken to have moved to a ghost
+      outside the workspace (trial 10). A can that slipped still moves at once.
 
     Why not live estimates: on the arm and twin (2026-11-27) the hand hides the can it holds; the
     estimator reported a lifted can as not rising and the skill let go mid-lift (trial 5).
@@ -158,11 +168,13 @@ class TablePerception:
 
     def __init__(self, estimator, frames, camera: str, *, hold_radius: float = 0.05, empty: float = 0.004,
                  slack: float = 0.005, clear_z: float = 0.20, moved: float = 0.025, period: float = 1.0,
-                 sync: bool = False, remeasure: bool = True, clock=time.monotonic):
+                 sync: bool = False, remeasure: bool = True, clock=time.monotonic,
+                 shadow: float = 0.15, base_xy=(0.0, 0.0), grasp_window: int = 40):
         self.inner, self.frames, self.camera = estimator, frames, camera
         self.hold_radius, self.empty, self.slack = hold_radius, empty, slack
         self.clear_z, self.moved, self.period, self.sync, self.remeasure = clear_z, moved, period, sync, remeasure
         self.clock = clock
+        self.shadow, self.base_xy, self.grasp_window = shadow, np.asarray(base_xy, dtype=float), grasp_window
         self.min_confidence = 0.0
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
@@ -178,7 +190,8 @@ class TablePerception:
         self.due = False
         self.last_measure = -1e9
         self.n_measures = 0
-        self._pending: tuple[int, list] | None = None  # (version at capture, detections)
+        self._pending: tuple | None = None  # (version at capture, detections, hand at capture)
+        self._ee_hist: deque = deque(maxlen=self.grasp_window)  # recent hand positions
         self._candidate: dict[str, np.ndarray] = {}  # name -> a far detection seen once (confirm next time)
 
     def reset(self, task: TaskSpec) -> None:
@@ -221,7 +234,7 @@ class TablePerception:
         self.last_measure = self.clock()
         self.n_measures += 1
 
-    def _measure_async(self, version: int, obs) -> None:
+    def _measure_async(self, version: int, obs, ee=None) -> None:
         try:
             dets = self._detect(obs)
         except Exception as e:  # keep the record; say why
@@ -229,10 +242,20 @@ class TablePerception:
             dets = None
         with self._lock:
             if dets is not None:
-                self._pending = (version, dets)
+                self._pending = (version, dets, ee)
 
-    def _apply(self, dets: list) -> None:
-        """Change detection: move a record only if the camera finds that can far from it."""
+    def _shadowed(self, p, ee) -> bool:
+        """Is `p` within `shadow` (in x/y) of the arm's line from the base to the hand at `ee`?"""
+        if ee is None:
+            return False
+        a, b, q = self.base_xy, np.asarray(ee, dtype=float)[:2], np.asarray(p, dtype=float)[:2]
+        ab = b - a
+        t = float(np.clip(np.dot(q - a, ab) / max(float(np.dot(ab, ab)), 1e-12), 0.0, 1.0))
+        return float(np.linalg.norm(q - (a + t * ab))) < self.shadow
+
+    def _apply(self, dets: list, ee=None) -> None:
+        """Change detection: move a record only if the camera finds that can far from it.
+        `ee`: the hand when the frame was captured; cans under the arm then are not moved."""
         names = [n for n in self.pos if n != self.held]
         free = list(range(len(dets)))
         pairs = sorted((float(np.linalg.norm(dets[k] - self.pos[n])), n, k) for n in names for k in free)
@@ -246,7 +269,8 @@ class TablePerception:
         # arm), not moved: only a can that slipped moves at once; any other needs the same new
         # detection in two measurements in a row (twin, 2026-11-27: a hidden can's record jumped to a
         # ghost for one measurement).
-        moved_names = [n for n in names if n not in matched]
+        moved_names = [n for n in names if n not in matched
+                       and (n in self.dropped or not self._shadowed(self.pos[n], ee))]
         pairs = sorted((float(np.linalg.norm(dets[k] - self.pos[n])), n, k) for n in moved_names for k in free)
         candidates: dict[str, np.ndarray] = {}
         for _d, n, k in pairs:
@@ -261,7 +285,9 @@ class TablePerception:
                 self.events.append(f"perception:moved:{n}")
             else:
                 candidates[n] = dets[k].copy()
-        self._candidate = candidates
+        # a can under the arm keeps any earlier sighting, to confirm once it is in view again
+        self._candidate = {**{n: p for n, p in self._candidate.items()
+                              if n not in matched and n in names and n not in moved_names}, **candidates}
 
     # -- PoseEstimator ---------------------------------------------------------------
 
@@ -274,11 +300,13 @@ class TablePerception:
             self._initial(obs)
         if obs is not None and self.pos:
             ee = np.asarray(obs.ee_pos, dtype=float)
+            self._ee_hist.append(ee.copy())
             holding = self._holding(obs)
             if holding and self.held is None:  # just closed on something: the nearest can within reach
-                n, p = min(self.pos.items(), key=lambda kv: float(np.linalg.norm(kv[1] - ee)))
-                if np.linalg.norm(p - ee) < self.hold_radius:
-                    self.held, self.offset = n, p - ee
+                at = min(self._ee_hist, key=lambda e: float(e[2]))  # the hand at the grasp (see the docstring)
+                n, p = min(self.pos.items(), key=lambda kv: float(np.linalg.norm(kv[1] - at)))
+                if np.linalg.norm(p - at) < self.hold_radius:
+                    self.held, self.offset = n, p - at
                     self.version += 1
             elif not holding and self.held is not None:
                 if float(obs.gripper_width) <= self.empty:  # collapsed: it slipped out
@@ -293,7 +321,7 @@ class TablePerception:
             with self._lock:
                 pending, self._pending = self._pending, None
             if pending is not None and pending[0] == self.version and self.held is None:
-                self._apply(pending[1])
+                self._apply(pending[1], pending[2] if len(pending) > 2 else None)
             # start one when the view is clear
             clear = self.held is None and ee[2] > self.clear_z
             now = self.clock()
@@ -301,11 +329,12 @@ class TablePerception:
                 if self.sync:
                     dets = self._detect(obs)  # already filtered to supported detections
                     if dets is not None:
-                        self._apply(dets)
+                        self._apply(dets, ee)
                     self.last_measure, self.due = now, False
                     self.n_measures += 1
                 elif self._thread is None or not self._thread.is_alive():
-                    self._thread = threading.Thread(target=self._measure_async, args=(self.version, obs), daemon=True)
+                    self._thread = threading.Thread(target=self._measure_async, args=(self.version, obs, ee.copy()),
+                                                    daemon=True)
                     self._thread.start()
                     self.last_measure, self.due = now, False
                     self.n_measures += 1

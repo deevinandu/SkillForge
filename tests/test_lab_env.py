@@ -107,6 +107,10 @@ def test_a_dry_run_of_the_lab_pyramid_through_the_cli(tmp_path):
     assert rep["n_success"] == 1
     z = np.load(out / "arrays" / "episode_0.npz")
     assert "joint.command" in z.files and "joint.measured" in z.files and "observation.state_missing" in z.files
+    assert list(z["objects.names"]) == [f"cyl_{i}" for i in range(1, 7)] and z["objects.pos"].shape[1:] == (6, 3)
+    trace = list(z["skill.trace"])
+    assert any(t.startswith("cyl_1:") and t.endswith(":done:release") for t in trace)
+    assert any(t.startswith("cyl_6:") and t.endswith(":done:align") for t in trace)  # the episode ends on success
 
 
 def test_the_first_can_is_placed_on_its_spot_with_measure_once_perception():
