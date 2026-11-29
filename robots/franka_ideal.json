@@ -1,0 +1,4 @@
+{
+  "name": "franka_ideal",
+  "notes": "The plain sim twin: the gripper acts at once, the hand goes exactly where commanded, skills see the contact force. The reference every lesson is checked against."
+}

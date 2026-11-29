@@ -1,0 +1,9 @@
+{
+  "name": "franka_lab_1",
+  "grip_delay": 10,
+  "tcp_bias": [0.0, 0.0, 0.004],
+  "hide_force": true,
+  "force_limit": 20.0,
+  "measured": false,
+  "notes": "The lab Franka in use for sim-to-real (T7). grip_delay 10 steps is fitted to trial 11 (real/lab_twin.py); hide_force and the 20 N stop are how RealEnv runs it. tcp_bias +4 mm in z stands in for the joint-6 lag seen in trials (hand ~1 cm high under load); not fitted."
+}
