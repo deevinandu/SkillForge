@@ -141,6 +141,15 @@ def _source_of(res: LoopResult, version: str | None) -> SkillSource | None:
     return None
 
 
+def _save_skill(run_dir: Path, task_id: str, label: str, src: SkillSource) -> Path:
+    """`<run>/skills/<task>/<label>.py`: what an arm starts from, for videos and real trials
+    (`scripts/record_twins.py --panel ARM=<path>:<Entrypoint>`)."""
+    p = run_dir / "skills" / task_id / f"{label}.py"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(f"# {src.name} {src.version} ({src.entrypoint}): {src.rationale}\n" + src.code)
+    return p
+
+
 def _log_round(r, log) -> None:
     log(f"  round {r.round} {r.source.version} {r.report.success_rate:.0%} "
         f"{'ACCEPT' if r.accepted else 'reject'} {r.reason[:70]}")
@@ -192,6 +201,7 @@ def build_library(cfg: TransferConfig, tref: TaskRef, store: LessonStore, agents
         log(f"    -> {les.status}" + (f", scope {les.scope.label()}" if les.scope else ""))
         lessons.append(les.id)
     best = res.best.source
+    _save_skill(run_dir, task.id, f"source_best-{src.robot}", best)
     return {
         "task": task.id, "task_file": tref.task, "seed_skill": tref.seed_skill,
         "seed": {"version": res.rounds[0].source.version, "gate_rate": res.rounds[0].report.success_rate},
@@ -221,6 +231,7 @@ def transfer_task(cfg: TransferConfig, a: dict, store: LessonStore, agents: _Age
             start = a["_seed"].model_copy(update={"code": code, "version": f"{a['_seed'].version}+{cond}",
                                                   "rationale": f"seed + lessons {applied}"})
         log(f"[{task.id}] B/{cond}: start {start.version} (lessons applied {applied}, failed {[f[0] for f in failed]})")
+        _save_skill(run_dir, task.id, cond, start)
         one = _heldout(task, start, tgt.env, cfg)
         log(f"  one-shot on {tgt.robot}: {one['success']}/{one['n']} ({one['rate']:.0%})")
         if one["error"]:
@@ -238,6 +249,7 @@ def transfer_task(cfg: TransferConfig, a: dict, store: LessonStore, agents: _Age
                                          "reason": r.reason} for r in res.rounds],
                              "rounds_to_target": _rounds_to(res, cfg.target_rate), "stopped": res.stopped}
             rec["final"] = _heldout(task, res.best.source, tgt.env, cfg)
+            _save_skill(run_dir, task.id, f"{cond}-after_repairs", res.best.source)
             log(f"  after repairs: {rec['final']['rate']:.0%} held-out, rounds to target {rec['repair']['rounds_to_target']}")
         else:
             rec["final"] = one
