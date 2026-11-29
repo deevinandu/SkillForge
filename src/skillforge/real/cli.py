@@ -6,6 +6,8 @@
   sysid    fit latency, tracking gain and gripper timing from a session -> calibration.json
   scoreboard  sim prediction against session results -> scoreboard.json and .html
   close-loop  turn a session's failed trials into pinned sim tasks and regression baselines
+  learn    after a session: pin failures in sim, repair the reproduced ones, keep a repair that
+           does not hurt the ordinary task, teach its lesson (see skillforge/real/learn.py)
   camera   capture one RealSense frame -> rgb/depth png, frame.npz; --extrinsics adds a calibration check
 """
 
@@ -91,6 +93,8 @@ def cmd_run(a: argparse.Namespace) -> None:
         finally:
             env.close()
         print(f"wrote {out}")
+        if not a.no_pin:
+            _pin_after_session(out, task, src, a.pin_seeds)
         return
     env = make_twin_env(task, limits=SafetyLimits(ee_speed=a.speed))
     out = Path(a.out) if a.out else RUNS / "real" / f"{datetime.now():%Y%m%d-%H%M%S}-dry-{task.id}"
@@ -176,6 +180,55 @@ def cmd_close_loop(a: argparse.Namespace) -> None:
         print("no failed trials in this session")
 
 
+def _pin_after_session(out: Path, task, src, n_seeds: int) -> None:
+    """Right after a hardware session: each labelled failure -> a pinned sim task and a baseline
+    (sim only, the arm is not involved), so the session's failures are test cases at once."""
+    from skillforge.sim import make_env
+
+    from .learn import pin_session
+
+    side = json.loads((out / "real.json").read_text())
+    if all(t["label_success"] for t in side["trials"]):
+        return
+    print(f"pinning the failed trials in sim ({n_seeds} seeds each); Ctrl-C skips this, `learn` redoes it...")
+    try:
+        cases = pin_session(out, task, src, make_env, out / "pinned" / "tasks", out / "pinned" / "baselines",
+                            seeds=range(n_seeds))
+    except KeyboardInterrupt:
+        print("pinning skipped")
+        return
+    for _, c in cases:
+        print(f"  trial {c.seed} ({c.label_failure}): sim {c.baseline.n_success}/{len(c.baseline.seeds)}, "
+              f"{'reproduced' if c.reproduced else 'NOT reproduced in sim (sim-to-real gap)'}")
+    print(f"next: python -m skillforge.real learn {task.id} {out} --improver claude-code   (or ./run.sh learn)")
+
+
+def cmd_learn(a: argparse.Namespace) -> None:
+    from skillforge.agents.lessons import LessonStore
+    from skillforge.agents.library import SkillLibrary
+    from skillforge.cli import make_improver
+
+    from .learn import learn_from_session
+    from .sysid import Calibration
+
+    task = _task(a.task)
+    session = Path(a.session)
+    cal_path = Path(a.calibration) if a.calibration else session / "calibration.json"
+    cal = Calibration.model_validate_json(cal_path.read_text()) if cal_path.exists() else None
+    a.out = str(session / "learn" / "improver")  # make_improver puts claude-code workspaces beside it
+
+    def factory():
+        return make_improver(a.improver, a)
+
+    learn_from_session(
+        session, task, library=SkillLibrary(a.library), make_env=a.env, improver_factory=factory,
+        tasks_dir=a.tasks_dir or session / "pinned" / "tasks", baselines_dir=a.baselines_dir or session / "pinned" / "baselines",
+        lessons=None if a.no_lessons else LessonStore(a.lessons), robot=a.robot, deployed_version=a.skill,
+        case_seeds=a.case_seeds, nominal_seeds=range(a.task_seeds), rounds=a.rounds, alpha=a.gate_alpha,
+        calibration=cal, timeout_s=a.timeout, curate=not a.no_curate,
+    )
+
+
 def cmd_camera(a: argparse.Namespace) -> None:
     import numpy as np
 
@@ -246,6 +299,9 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--predict", type=int, default=50,
                            help="with --free-placement: sim runs on each measured layout (0 = skip the prediction)")
             p.add_argument("--out")
+            p.add_argument("--no-pin", action="store_true",
+                           help="hardware: do not pin the session's failures in sim afterwards")
+            p.add_argument("--pin-seeds", type=int, default=20, help="sim seeds per pinned failure")
         p.set_defaults(fn=fn)
     p = sub.add_parser("register", help="evaluate a hand-written skill in sim and add it to the library")
     p.add_argument("task", help="task id or path to a TaskSpec json")
@@ -273,6 +329,31 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--baselines-dir", default=str(REPO / "tests" / "regression" / "baselines"))
     p.add_argument("--n-seeds", type=int, default=20)
     p.set_defaults(fn=cmd_close_loop)
+    p = sub.add_parser("learn", help="pin a session's failures in sim, repair them, keep and teach what works")
+    p.add_argument("task", help="the task the session ran (id or json path)")
+    p.add_argument("session", help="a session directory written by `run`")
+    p.add_argument("--improver", required=True, choices=("claude", "claude-code", "fake", "null"),
+                   help="claude-code runs on your Claude Code login; claude bills the API; fake/null for tests")
+    p.add_argument("--skill", help="the deployed version (default: the one the session ran)")
+    p.add_argument("--library", default=str(RUNS / "library"))
+    p.add_argument("--lessons", default=str(REPO / "library" / "entries"))
+    p.add_argument("--no-lessons", action="store_true")
+    p.add_argument("--no-curate", action="store_true", help="propose lessons but do not verify and promote them")
+    p.add_argument("--robot", help="lesson scope name for this arm (default: <robot>_lab)")
+    p.add_argument("--calibration", help="calibration.json from `sysid` (default: the session's, if any)")
+    p.add_argument("--tasks-dir", help="pinned tasks (default: <session>/pinned/tasks)")
+    p.add_argument("--baselines-dir", help="pinned baselines (default: <session>/pinned/baselines)")
+    p.add_argument("--case-seeds", type=int, default=20, help="sim seeds per pinned failure")
+    p.add_argument("--task-seeds", type=int, default=100, help="seeds of the ordinary task for the no-regression check")
+    p.add_argument("--rounds", type=int, default=3, help="improver rounds per reproduced failure, seed included")
+    p.add_argument("--gate-alpha", type=float, default=0.1)
+    p.add_argument("--timeout", type=float, default=600.0)
+    p.add_argument("--env", default="skillforge.sim:make_env")
+    p.add_argument("--model", default="claude-opus-5-5")
+    p.add_argument("--budget-usd", type=float, default=None)
+    p.add_argument("--per-call-budget-usd", type=float, default=5.0)
+    p.add_argument("--dev-seeds", type=int, default=30)
+    p.set_defaults(fn=cmd_learn)
     p = sub.add_parser("camera", help="capture one RealSense frame; with --extrinsics, draw the calibration check")
     p.add_argument("--name", default="overview")
     p.add_argument("--serial", help="camera serial; default: the only one connected")
