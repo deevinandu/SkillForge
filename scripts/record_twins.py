@@ -14,7 +14,8 @@ Views (--view): front (default: from the far end of the table, facing the robot)
 --size W H sets pixels per panel (default 1280 720). --find-success N records the first seed from
 --seed that succeeds on every panel.
 
-A panel is ARM=SKILL[=LABEL]. ARM is a file in robots/ (franka_ideal, franka_lab_1, franka_lab_2).
+A panel is ARM=SKILL[=LABEL]. ARM is a file in robots/ (franka_ideal, franka_lab_1, franka_lab_2), or
+an env factory module:attr, e.g. skillforge.real.lab_twin:make_env (the lab cell's twin).
 SKILL is a skillforge.skills module (hang_mug, place_in_order, dominoes:ToppleChain), a path.py[:Class],
 or best:LIBRARY_DIR (the best accepted version for the task in a SkillLibrary, e.g. one of a
 transfer run's library/ dirs). Each panel is captioned with the arm's quirks and, at the end,
@@ -130,7 +131,20 @@ def _dec(b: bytes) -> np.ndarray:
     return np.asarray(Image.open(io.BytesIO(b)).convert("RGB"))
 
 
+def env_factory(arm: str):
+    """robots/<arm>.json, or an env factory 'module:attr' (e.g. skillforge.real.lab_twin:make_env)."""
+    if ":" in arm:
+        import importlib
+
+        mod, _, attr = arm.partition(":")
+        return getattr(importlib.import_module(mod), attr)
+    return make_env_for(arm)
+
+
 def quirk_line(name: str) -> str:
+    if ":" in name:
+        return "lab twin: gripper acts 0.5 s late, held cans booked as the lab camera does, 20 N stop" \
+            if "lab_twin" in name else name
     q = load_quirks(name)
     b = np.round(np.asarray(q.tcp_bias) * 1000, 1)
     return f"gripper delay {q.grip_delay / 20:.2f} s, hand offset {b.tolist()} mm" + ("" if q.measured else " (assumed)")
@@ -163,7 +177,7 @@ def main() -> None:
         panels.append((arm, ref, label, skill_source(ref, task)))
     if a.find_success:
         for s in range(a.seed, a.seed + a.find_success):
-            res = [run_episode(make_env_for(arm)(task), load_skill(src), task, s).success for arm, _, _, src in panels]
+            res = [run_episode(env_factory(arm)(task), load_skill(src), task, s).success for arm, _, _, src in panels]
             print(f"seed {s}: {res}", flush=True)
             if all(res):
                 a.seed = s
@@ -174,11 +188,12 @@ def main() -> None:
     cam = camera(a.view, a.lookat, a.distance, a.azimuth, a.elevation)
     columns = []  # per panel: JPEG-encoded frames (raw 1280x720 frames of a long episode do not fit in memory)
     for arm, ref, label, src in panels:
-        env = make_env_for(arm)(task, render_size=(h, w))
+        env = env_factory(arm)(task, render_size=(h, w))
         inner = getattr(env, "env", env)
         inner.model.vis.global_.offwidth = max(int(inner.model.vis.global_.offwidth), w)
         inner.model.vis.global_.offheight = max(int(inner.model.vis.global_.offheight), h)
-        head = [f"{arm}: {label[0] if label else src.name + '@' + src.version}", quirk_line(arm)]
+        name = arm.split(":")[0].rsplit(".", 1)[-1] if ":" in arm else arm
+        head = [f"{name}: {label[0] if label else src.name + '@' + src.version}", quirk_line(arm)]
         frames: list[bytes] = []
         last: dict = {}
 
