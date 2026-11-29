@@ -21,8 +21,15 @@ and the cans are the only things standing on it.
    of a trial the task's start pose for it (so the can placed at cyl_1's start is cyl_1).
    Names with nothing near take the remaining detections in a fixed order (layer, x, y).
 
-Upright cans only (a can on its side is not detected). Tested on rendered sim frames of the
-cylinder pyramid task and on one real frame of the six cans (2026-11-27).
+6. Cans on their side (knocked over, `_lying`): object points no upright can explains, between
+   one radius and one diameter above the table, grouped into connected patches; a patch about a
+   can long and a can wide whose top is one diameter up is a lying can. Its axis is the patch's
+   principal direction, its centre the middle of its extent along the axis and the top strip's
+   line across it, at one radius up. Points near anything taller than a can (a wall) are left out.
+   Tested on rendered sim frames only (knocked cans, the bordered task).
+
+Upright cans tested on rendered sim frames of the cylinder pyramid task and on one real frame of
+the six cans (2026-11-27).
 """
 
 from __future__ import annotations
@@ -44,6 +51,22 @@ class Detection:
     votes: float
     n_points: int
     confidence: float
+    lying: bool = False  # on its side (knocked over): `yaw` is its axis direction in the table plane
+    yaw: float = 0.0  # radians: the axis is (cos yaw, sin yaw, 0) when lying
+
+
+def detection_quat(d: Detection) -> np.ndarray:
+    """Upright: identity (a cylinder's yaw is unobservable). Lying: object z along (cos yaw, sin yaw, 0),
+    the convention of the sim's knock-over (qz(yaw + 90 deg) * qx(90 deg))."""
+    if not d.lying:
+        return yaw_quat(0.0)
+    a = d.yaw + np.pi / 2
+    qz = np.array([np.cos(a / 2), 0.0, 0.0, np.sin(a / 2)])
+    qx = np.array([np.cos(np.pi / 4), np.sin(np.pi / 4), 0.0, 0.0])
+    w1, x1, y1, z1 = qz
+    w2, x2, y2, z2 = qx
+    return np.array([w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2, w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
+                     w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2, w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2])
 
 
 @dataclass
@@ -165,18 +188,83 @@ class IdenticalCylinderEstimator:
                 near = np.linalg.norm(obj[:, :2] - centre, axis=1) < 1.3 * self.radius
                 in_layer = (hobj > layer * H - 0.01) & (hobj < (layer + 1) * H + 0.015)
                 sel = near & in_layer
-                if sel.sum() < self.min_votes or hobj[sel].max() < layer * H + 0.6 * H:
-                    continue  # not a can standing in this layer (a flat thing, or noise)
+                # a can standing in this layer shows its top near (layer + 1) * H. On the table a lying can
+                # reaches one diameter (0.6 H for these cans), so layer 0 needs 0.75 H: its top is in view.
+                need = (0.75 if layer == 0 else 0.6) * H
+                if sel.sum() < self.min_votes or hobj[sel].max() < layer * H + need:
+                    continue  # not a can standing in this layer (a flat thing, a lying can, or noise)
                 pts = np.c_[obj[sel, :2], hobj[sel] - layer * H]  # this can as if it stood on the table
                 fit = fit_cylinder(pts, self.radius, self.half_height)
                 if fit.confidence < self.min_fit and v < 0.5 * top:
                     continue  # weak votes AND no cylinder shape: a ghost of a neighbour's vote ring
+                if abs(float(fit.pos[2]) - self.half_height) > 0.012:
+                    # a standing can's centre is at half its height above its layer. A wall's face draws
+                    # votes too, and fits with its centre ~1.6 cm up (bordered table, sim, 2026-11-29)
+                    continue
                 xy_c = fit.xy if fit.xy is not None and fit.xy_confidence >= 0.3 else centre
                 if np.linalg.norm(xy_c - centre) > self.radius:  # a fit that wandered off its peak
                     xy_c = centre
                 out.append(Detection(np.asarray(xy_c, float), float(fit.pos[2] + layer * H), layer, v,
                                      int(sel.sum()), float(fit.confidence)))
+        out += self._lying(obj, hobj, out)
         self.last_detections = out
+        return out
+
+    def _lying(self, obj: np.ndarray, hobj: np.ndarray, upright: list[Detection]) -> list[Detection]:
+        r = self.radius
+        D = 2 * r
+        tall = hobj > D + 0.010
+        band = (hobj > r) & (hobj <= D + 0.010)
+        keep = band.copy()
+        for d in upright:  # points of standing cans are theirs
+            keep &= np.linalg.norm(obj[:, :2] - d.xy, axis=1) > 1.3 * r
+        if tall.any():  # near something taller than a can (a wall): not a can's
+            cell = 0.02
+            tk = {tuple(c) for c in np.floor(obj[tall, :2] / cell).astype(int)}
+            near = np.array([any((i + a, j + b) in tk for a in (-1, 0, 1) for b in (-1, 0, 1))
+                             for i, j in np.floor(obj[:, :2] / cell).astype(int)])
+            keep &= ~near
+        P, h = obj[keep], hobj[keep]
+        if len(P) < 30:
+            return []
+        cell = 0.01
+        ij = np.floor(P[:, :2] / cell).astype(int)
+        cells: dict[tuple, list[int]] = {}
+        for k, c in enumerate(map(tuple, ij)):
+            cells.setdefault(c, []).append(k)
+        seen: set[tuple] = set()
+        out = []
+        for start in cells:
+            if start in seen:
+                continue
+            comp, stack = [], [start]
+            seen.add(start)
+            while stack:
+                i, j = stack.pop()
+                comp += cells[(i, j)]
+                for a in (-1, 0, 1):
+                    for b in (-1, 0, 1):
+                        nb = (i + a, j + b)
+                        if nb in cells and nb not in seen:
+                            seen.add(nb)
+                            stack.append(nb)
+            idx = np.array(comp)
+            if len(idx) < 30:
+                continue
+            xy, hz = P[idx, :2], h[idx]
+            mu = xy.mean(axis=0)
+            w, v = np.linalg.eigh(np.cov((xy - mu).T))
+            axis = v[:, 1]
+            along, across = (xy - mu) @ axis, (xy - mu) @ v[:, 0]
+            lo, hi = np.percentile(along, [3, 97])
+            length, width = hi - lo, float(np.ptp(np.percentile(across, [3, 97])))
+            top = hz > D - 0.008
+            if not (0.045 < length < 0.12 and width < 0.07 and top.sum() >= 10 and abs(hz.max() - D) < 0.012):
+                continue
+            centre = mu + axis * (lo + hi) / 2 + v[:, 0] * float(np.mean(across[top]))
+            conf = float(np.clip(1.0 - abs(length - 2 * self.half_height) / (2 * self.half_height), 0.0, 1.0))
+            out.append(Detection(centre, r, 0, float(len(idx)), int(len(idx)), conf, lying=True,
+                                 yaw=float(np.arctan2(axis[1], axis[0]))))
         return out
 
     # -- PoseEstimator ---------------------------------------------------------
@@ -240,6 +328,6 @@ class IdenticalCylinderEstimator:
                 continue
             d = dets[k]
             self._last[n] = pos[k]
-            out[n] = Estimate(pos[k].copy(), yaw_quat(0.0), True, confidence=d.confidence, n_points=d.n_points,
+            out[n] = Estimate(pos[k].copy(), detection_quat(d), True, confidence=d.confidence, n_points=d.n_points,
                               xy=d.xy.copy(), xy_confidence=d.confidence)
         return out

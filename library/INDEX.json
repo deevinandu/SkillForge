@@ -1,0 +1,71 @@
+{
+  "sha": "e3b0c44298fc",
+  "entries": [
+    {
+      "id": "L001-gentle-speed-ramp-when-carrying-an-uprig",
+      "title": "Gentle speed ramp when carrying an upright cylinder",
+      "topic": "transport",
+      "status": "proposed",
+      "scope": null,
+      "source": "franka_panda/franka_stack_cylinder_pyramid",
+      "useful_elsewhere": [],
+      "bad_elsewhere": [],
+      "lint": []
+    },
+    {
+      "id": "L002-carry-tall-objects-high-enough-to-clear-",
+      "title": "Carry tall objects high enough to clear standing neighbours",
+      "topic": "transport",
+      "status": "proposed",
+      "scope": null,
+      "source": "franka_panda/franka_stack_cylinder_pyramid",
+      "useful_elsewhere": [],
+      "bad_elsewhere": [],
+      "lint": []
+    },
+    {
+      "id": "L003-stand-a-lying-cylinder-up-with-a-low-fee",
+      "title": "Stand a lying cylinder up with a low, feedback-loosened gravity swing",
+      "topic": "recover",
+      "status": "proposed",
+      "scope": null,
+      "source": "franka_panda/franka_stack_cylinder_pyramid_knocked",
+      "useful_elsewhere": [],
+      "bad_elsewhere": [],
+      "lint": []
+    },
+    {
+      "id": "L004-check-the-open-hand-fits-before-picking-",
+      "title": "Check the open hand fits before picking a lying cylinder",
+      "topic": "grasp",
+      "status": "proposed",
+      "scope": null,
+      "source": "franka_panda/franka_stack_cylinder_pyramid_knocked",
+      "useful_elsewhere": [],
+      "bad_elsewhere": [],
+      "lint": []
+    },
+    {
+      "id": "L005-re-place-a-cylinder-just-outside-its-spo",
+      "title": "Re-place a cylinder just outside its spot before building on it",
+      "topic": "place",
+      "status": "proposed",
+      "scope": null,
+      "source": "franka_panda/franka_stack_cylinder_pyramid_knocked",
+      "useful_elsewhere": [],
+      "bad_elsewhere": [],
+      "lint": []
+    },
+    {
+      "id": "L006-ramp-a-loaded-motion-on-an-advancing-ref",
+      "title": "Ramp a loaded motion on an advancing reference, not ahead of the measured hand",
+      "topic": "control",
+      "status": "proposed",
+      "scope": null,
+      "source": "franka_panda/franka_stack_cylinder_pyramid_knocked",
+      "useful_elsewhere": [],
+      "bad_elsewhere": [],
+      "lint": []
+    }
+  ]
+}

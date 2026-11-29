@@ -70,6 +70,8 @@ class Provenance(BaseModel):
     success_before: float | None = None
     success_after: float | None = None
     heldout: dict | None = None
+    # set when the repair answered a real-arm failure: {"session", "seed", "failure", "note"}
+    real: dict | None = None
     diff: str = ""
     created_at: str = Field(default_factory=_now)
 
@@ -125,6 +127,8 @@ class Lesson(BaseModel):
     verification: dict | None = None
     grades: list[Grade] = Field(default_factory=list)
     replaces: str | None = None  # id of a lesson this one repairs (that one is retired)
+    limits: list[str] = Field(default_factory=list)  # ASPIRE's **Limits.** line: known misfits, unresolved disagreements
+    shown_to: list[str] = Field(default_factory=list)  # "<robot>/<task_id>" of every task whose worker was shown it
     history: list[str] = Field(default_factory=list)  # "<time> <what happened>"
 
     def log(self, what: str) -> None:
@@ -294,6 +298,9 @@ def render(lessons: Iterable[Lesson], robot: str | None = None) -> str:
             if s.gate:
                 ev += f" (paired +{s.gate.get('cand_only')}/-{s.gate.get('best_only')}, p={s.gate.get('p_value', 1):.3g})"
             out.append(ev)
+            if s.real:
+                out.append(f"- From the real arm: trial {s.real.get('seed')} ({s.real.get('failure')})"
+                           + (f", operator: \"{s.real['note']}\"" if s.real.get("note") else ""))
             for c in les.scope_checks:
                 out.append(f"- Checked on {c.robot}/{c.task_id}: {c.verdict} (+{c.cand_only}/-{c.best_only})")
             useful = sum(g.verdict == "useful" for g in les.grades)
