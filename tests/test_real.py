@@ -427,6 +427,23 @@ def test_a_session_records_the_label_not_the_estimators_opinion(stub_task, tmp_p
         assert z["observation.state"].shape[0] == T and z["action"].shape == (T, 8) and z["label_valid"].all()
         assert z["joint.command"].shape == z["joint.measured"].shape == (T, 3)
         assert np.allclose(z["joint.command"], z["joint.measured"])  # the fake tracks perfectly
+        # what the skill saw, and its stage trace (PickPlace is built on primitives)
+        assert z["ee.pos"].shape == (T, 3) and list(z["objects.names"]) == ["cube"]
+        assert z["objects.pos"].shape == (T, 1, 3) and np.isfinite(z["objects.pos"]).all()
+        assert any(line.startswith("cube:") and line.endswith(":done:grip") for line in z["skill.trace"])
+
+
+def test_skill_trace_reads_sub_skills_and_their_failures():
+    from types import SimpleNamespace as NS
+
+    from skillforge.real.runner import skill_trace
+
+    ok = NS(ctx=NS(obj="cyl_1", log=["10:done:grip", "90:done:release"]), runner=NS(status=NS(failed=False, reason="")))
+    bad = NS(ctx=NS(obj="cyl_2", log=["5:done:grip"]), runner=NS(status=NS(failed=True, reason="timeout:align")))
+    lines, fails = skill_trace(NS(skills=[ok, bad]))
+    assert lines == ["cyl_1:10:done:grip", "cyl_1:90:done:release", "cyl_2:5:done:grip"]
+    assert fails == ["cyl_2: timeout:align"]
+    assert skill_trace(object()) == ([], [])  # a skill not built on primitives
 
 
 def test_a_crashing_skill_is_recorded_and_the_arm_is_stopped(stub_task, tmp_path):

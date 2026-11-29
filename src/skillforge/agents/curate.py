@@ -139,11 +139,14 @@ def verify_lesson(
 
 @dataclass
 class Target:
-    """Another robot's current skill for a task: where a lesson is checked."""
+    """Another robot's current skill for a task: where a lesson is checked. `make_env` (optional)
+    is that robot's env factory when it differs from the default one passed to `check_scope`,
+    e.g. the plain twin (ideal gripper, perfect view) against the lab twin of the same arm."""
 
     robot: str
     task: TaskSpec
     skill: SkillSource
+    make_env: Callable[[TaskSpec], SimEnv] | str | None = None
 
 
 def check_scope(
@@ -155,15 +158,18 @@ def check_scope(
     les = store.get(lesson_id)
     seeds = list(seeds)
     for t in targets:
-        base = evaluate_source(t.task, t.skill, make_env, seeds, timeout_s=timeout_s, max_failures=len(seeds))
+        env = t.make_env or make_env
+        base = evaluate_source(t.task, t.skill, env, seeds, timeout_s=timeout_s, max_failures=len(seeds))
         try:
-            applied = _run_improver(improver_factory(), t.task, t.skill, base.report, render([les], robot=t.robot),
+            # the improver evaluates on that robot's env too (a factory taking an env, if it does)
+            imp = improver_factory(t.make_env) if t.make_env is not None else improver_factory()
+            applied = _run_improver(imp, t.task, t.skill, base.report, render([les], robot=t.robot),
                                     APPLY_ONE.format(id=les.id, title=les.title))
         except Exception as e:
             store.add_scope_check(lesson_id, check_from_outcomes(
                 t.robot, t.task.id, t.skill.version, None, base.outcomes, None, alpha, note=f"{type(e).__name__}: {e}"))
             continue
-        res = evaluate_source(t.task, applied, make_env, seeds, timeout_s=timeout_s, max_failures=len(seeds))
+        res = evaluate_source(t.task, applied, env, seeds, timeout_s=timeout_s, max_failures=len(seeds))
         store.add_scope_check(lesson_id, check_from_outcomes(
             t.robot, t.task.id, t.skill.version, applied.version, base.outcomes, res.outcomes, alpha, note=res.error))
     return store.get(lesson_id)

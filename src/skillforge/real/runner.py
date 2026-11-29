@@ -187,6 +187,24 @@ class Trial:
     video: str | None
 
 
+def skill_trace(skill) -> tuple[list[str], list[str]]:
+    """The behaviour-tree trace of a primitives-based skill: its stage log (`ctx.log`, e.g.
+    "412:done:carry", retries) and why each sub-skill failed. A composite skill (one with a
+    `skills` list, e.g. PlaceInOrder) contributes each sub-skill's, prefixed by its object.
+    Skills that are not built on primitives give nothing."""
+    subs = getattr(skill, "skills", None) or [skill]
+    lines: list[str] = []
+    failures: list[str] = []
+    for sk in subs:
+        ctx, runner = getattr(sk, "ctx", None), getattr(sk, "runner", None)
+        who = getattr(ctx, "obj", None) or getattr(sk, "name", "skill")
+        lines += [f"{who}:{entry}" for entry in (getattr(ctx, "log", None) or [])]
+        st = getattr(runner, "status", None)
+        if st is not None and getattr(st, "failed", False):
+            failures.append(f"{who}: {st.reason}")
+    return lines, failures
+
+
 def _arrays(task: TaskSpec, obs_list, act_list, cmd_list, grip_list) -> dict[str, np.ndarray]:
     from skillforge.learning.features import action_vector, state_vector
 
@@ -196,6 +214,7 @@ def _arrays(task: TaskSpec, obs_list, act_list, cmd_list, grip_list) -> dict[str
         if a.mode == "ee":
             acts[i] = action_vector(a)
     extra: dict[str, np.ndarray] = {}
+    names = [o.name for o in task.scene.objects if not o.fixed]
     try:
         extra["observation.state"] = np.array([state_vector(o, task) for o in obs_list[:T]],
                                               dtype=np.float32).reshape(T, -1)
@@ -217,6 +236,13 @@ def _arrays(task: TaskSpec, obs_list, act_list, cmd_list, grip_list) -> dict[str
         "joint.measured": np.array([o.qpos for o in obs_list[1:]], dtype=np.float64).reshape(T, -1),
         "gripper.command": np.array(grip_list, dtype=np.float32),
         "gripper.width": np.array([o.gripper_width for o in obs_list[1:]], dtype=np.float32),
+        # what the skill saw: the EE and each object's estimate after every step (NaN = not seen)
+        "ee.pos": np.array([o.ee_pos for o in obs_list[1:]], dtype=np.float64).reshape(T, 3),
+        "objects.names": np.array(names),
+        "objects.pos": np.array(
+            [[o.objects[k].pos if k in o.objects else (np.nan,) * 3 for k in names] for o in obs_list[1:]],
+            dtype=np.float64,
+        ).reshape(T, len(names), 3),
     }
 
 
@@ -255,17 +281,20 @@ def run_trial(env: RealEnv, skill: Skill, task: TaskSpec, seed: int, labeller: L
     if judge is not None and (final := env.render()) is not None:
         vlm = judge.judge(task, [final]).success
     label = labeller.label(env, auto, events)
+    trace, skill_failures = skill_trace(skill)
     failure, detail = None, label.note
     if not label.success:
         tag, why = ("exception", crash) if crash else _classify(events, terminated, timed_out=n >= task.max_steps)
         failure = label.failure or tag
-        detail = "; ".join(x for x in (label.note, f"auto: {tag}" + (f" ({why})" if why else "")) if x)
+        detail = "; ".join(x for x in (label.note, f"auto: {tag}" + (f" ({why})" if why else ""),
+                                       *(f"skill {f}" for f in skill_failures)) if x)
     arrays = video = None
     if out is not None:
         if act_list:
             p = out / "arrays" / f"episode_{seed}.npz"
             p.parent.mkdir(parents=True, exist_ok=True)
-            np.savez_compressed(p, **_arrays(task, obs_list, act_list, cmd_list, grip_list))
+            np.savez_compressed(p, **_arrays(task, obs_list, act_list, cmd_list, grip_list),
+                                **{"skill.trace": np.array(trace, dtype=str)})
             arrays = str(p.relative_to(out))
         if frames:
             try:

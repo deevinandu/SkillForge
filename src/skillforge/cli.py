@@ -182,8 +182,8 @@ def cmd_lessons(args: argparse.Namespace) -> int:
         print(f"{les.id}: {les.status}" + (f", scope {les.scope.label()}" if les.scope else ""))
         return 0 if les.status == "promoted" else 1
 
-    def factory():
-        return make_improver(args.improver, args)
+    def factory(env=None):
+        return make_improver(args.improver, args if env is None else argparse.Namespace(**{**vars(args), "env": env}))
 
     seeds = _seed_range(args.seeds)
     les = store.get(args.id)
@@ -199,8 +199,9 @@ def cmd_lessons(args: argparse.Namespace) -> int:
         return 0
     targets = []
     for t in args.target:
-        robot, task_file, skill_ref = t.split("=", 2)
-        targets.append(Target(robot, TaskSpec.model_validate(json.loads(Path(task_file).read_text())), load_seed_skill(skill_ref)))
+        robot, task_file, skill_ref, *env = t.split("=", 3)
+        targets.append(Target(robot, TaskSpec.model_validate(json.loads(Path(task_file).read_text())),
+                              load_seed_skill(skill_ref), make_env=env[0] if env else None))
     les = check_scope(store, les.id, targets, make_env=args.env, improver_factory=factory, seeds=seeds,
                       alpha=args.gate_alpha, timeout_s=args.timeout)
     for c in les.scope_checks:
@@ -262,8 +263,9 @@ def build_parser() -> argparse.ArgumentParser:
             a.add_argument("--library", default="runs/library", help="skill library holding the parent version")
             a.add_argument("--attempts", type=int, default=2)
         else:
-            a.add_argument("--target", action="append", required=True, metavar="ROBOT=TASK.json=SKILL",
-                           help="another robot's task file and current skill (module or path.py[:Class]); repeatable")
+            a.add_argument("--target", action="append", required=True, metavar="ROBOT=TASK.json=SKILL[=ENV]",
+                           help="another robot's task file and current skill (module or path.py[:Class]), and its "
+                                "env factory module:attr if not --env; repeatable")
     ad = ls.add_parser("admit", help="decide the scope of a verified lesson and promote it")
     ad.add_argument("id")
     ad.add_argument("--method", choices=("checking", "structure", "agent"), default="checking")
