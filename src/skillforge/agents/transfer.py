@@ -247,7 +247,17 @@ def transfer_task(cfg: TransferConfig, a: dict, store: LessonStore, agents: _Age
     return out
 
 
+def _too_few(n: int, alpha: float) -> bool:
+    """Whether even n wins and no losses on n seeds fail the paired gate (one-sided p = 0.5^n)."""
+    return 0.5 ** n >= alpha
+
+
 def run(cfg: TransferConfig, log=print) -> Path:
+    for what, n in (("rollouts", cfg.rollouts), ("verify_seeds", cfg.verify_seeds[1] - cfg.verify_seeds[0] + 1)):
+        if n < 12:
+            log(f"warning: {what} = {n} seeds: a repair needs about {next(k for k in range(1, 99) if not _too_few(k, cfg.gate_alpha))}+ "
+                f"more seeds solved than lost (and none lost) to pass the paired gate at alpha {cfg.gate_alpha:g}; "
+                "with few seeds most real gains are rejected. Use 20 or more.")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     run_dir = Path(cfg.out) / f"{cfg.name}-{stamp}"
     run_dir.mkdir(parents=True, exist_ok=False)
@@ -323,6 +333,8 @@ def cmd_transfer(args: argparse.Namespace) -> int:
         cfg.rollouts = args.rollouts
     if args.heldout:
         cfg.heldout_seeds = (cfg.heldout_seeds[0], cfg.heldout_seeds[0] + args.heldout - 1)
+    if args.verify:
+        cfg.verify_seeds = (cfg.verify_seeds[0], cfg.verify_seeds[0] + args.verify - 1)
     if args.tasks:
         keep = set(args.tasks)
         cfg.tasks = [t for t in cfg.tasks if Path(t.task).stem in keep]

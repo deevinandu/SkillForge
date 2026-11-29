@@ -30,14 +30,14 @@
   "fake_script": "experiments/franka_to_franka/fake_agent.json",
   "source_rounds": 3,
   "target_rounds": 3,
-  "rollouts": 8,
+  "rollouts": 20,
   "verify_seeds": [
     1000,
-    1007
+    1019
   ],
   "heldout_seeds": [
     2000,
-    2007
+    2019
   ],
   "target_rate": 0.8,
   "scope_method": "checking",

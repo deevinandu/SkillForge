@@ -276,6 +276,7 @@ def build_parser() -> argparse.ArgumentParser:
     tp.add_argument("--improver", choices=("fake", "claude-code", "claude"), default=None, help="override the config's agent")
     tp.add_argument("--rollouts", type=int, default=None, help="override: gate seeds per round")
     tp.add_argument("--heldout", type=int, default=None, help="override: number of held-out seeds")
+    tp.add_argument("--verify", type=int, default=None, help="override: number of seeds to verify and check lessons on")
     tp.add_argument("--tasks", nargs="*", default=None, help="only these task files (by stem)")
     tp.set_defaults(func=_cmd_transfer)
     return p
