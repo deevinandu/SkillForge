@@ -1,0 +1,15 @@
+{
+  "consulted": [],
+  "proposal": {
+    "title": "Release just above the support",
+    "topic": "place",
+    "failure_signature": ["object_dropped"],
+    "trigger": "The episode ends with a force safety stop (safety:force) in the last few millimetres of lowering a held object onto the table or onto another object.",
+    "precondition": "The object survives a drop of a few millimetres without tipping or bouncing out of the goal tolerance, and the goal tolerance and any placement check accept the raised aim point.",
+    "strategy": "Aim the set-down a few millimetres above the object's true resting height (6 mm worked for 84 mm tall, 51 mm diameter cans), open the gripper there and let the object drop the rest. Apply it to stacked levels as well as the table: raising only the table spots moved the stops to the upper row. Move only the placement aim, not the success region.",
+    "code": "def _raised(self, task, name):\n    regions = []\n    for r in task.scene.regions:\n        if r.name == name:\n            x, y, z = r.center\n            r = r.model_copy(update={\"center\": (x, y, z + self.release_gap)})\n        regions.append(r)\n    scene = task.scene.model_copy(update={\"regions\": type(task.scene.regions)(regions)})\n    return task.model_copy(update={\"scene\": scene})",
+    "params": {"release_gap": 0.006},
+    "scope": "robot:franka_panda",
+    "scope_reason": "The gap needed depends on this arm's controller stiffness and the cell's force-stop threshold; the idea may carry over, but it was measured only on the Franka lab twin in sim."
+  }
+}

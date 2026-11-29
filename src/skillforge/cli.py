@@ -391,7 +391,22 @@ def build_parser() -> argparse.ArgumentParser:
     lib.add_argument("action", choices=("render", "lint", "list"))
     lib.add_argument("--library", default="library")
     lib.set_defaults(func=cmd_library)
+
+    tp = sub.add_parser("transfer", help="build the lesson library on one arm and transfer it to another (docs/TRANSFER.md)")
+    tp.add_argument("config", help="a TransferConfig JSON, e.g. experiments/franka_to_franka/config.json")
+    tp.add_argument("--improver", choices=("fake", "claude-code", "claude"), default=None, help="override the config's agent")
+    tp.add_argument("--rollouts", type=int, default=None, help="override: gate seeds per round")
+    tp.add_argument("--heldout", type=int, default=None, help="override: number of held-out seeds")
+    tp.add_argument("--verify", type=int, default=None, help="override: number of seeds to verify and check lessons on")
+    tp.add_argument("--tasks", nargs="*", default=None, help="only these task files (by stem)")
+    tp.set_defaults(func=_cmd_transfer)
     return p
+
+
+def _cmd_transfer(args: argparse.Namespace) -> int:
+    from skillforge.agents.transfer import cmd_transfer
+
+    return cmd_transfer(args)
 
 
 def main(argv: list[str] | None = None) -> int:

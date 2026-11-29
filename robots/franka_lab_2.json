@@ -1,0 +1,9 @@
+{
+  "name": "franka_lab_2",
+  "grip_delay": 16,
+  "tcp_bias": [0.002, -0.002, -0.003],
+  "hide_force": true,
+  "force_limit": 20.0,
+  "measured": false,
+  "notes": "The lab's second Franka. NOT MEASURED: plausible, different quirks (a slower gripper, a hand that sits low and to one side) so that what lab_1's library learned can be tested for one-shot transfer. Replace with measured numbers once the arm has run (gripper width vs time after a close command; hand position vs command at the grasp height)."
+}

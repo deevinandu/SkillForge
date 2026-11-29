@@ -204,6 +204,7 @@ class ClaudeCodeImprover:
         self.call_timeout_s = call_timeout_s
         self.check_timeout_s = check_timeout_s
         self.max_fix_attempts = max_fix_attempts
+        self.robot: str | None = None  # set by run_loop: the lesson scope name (robot:<name>)
         self.max_failure_cases = max_failure_cases
         self.workdir = Path(workdir) if workdir else None
         self.python = python
@@ -262,7 +263,7 @@ class ClaudeCodeImprover:
             lessons += "\nLESSONS.md holds lessons from earlier repairs (other tasks and robots); read it before changing anything.\n"
         if self.directive:
             lessons += f"\n{self.directive}\n"
-        lessons += "\n" + LESSON_REPORT_INSTRUCTIONS.format(topics="|".join(TOPICS), robot=task.scene.robot.name)
+        lessons += "\n" + LESSON_REPORT_INSTRUCTIONS.format(topics="|".join(TOPICS), robot=self.robot or task.scene.robot.name)
         notes = ""
         if self.notes:
             notes = "\nEarlier attempts in this run (learn from them):\n" + "\n".join(f"- {n}" for n in self.notes[-10:]) + "\n"
