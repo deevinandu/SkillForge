@@ -141,6 +141,13 @@ def _source_of(res: LoopResult, version: str | None) -> SkillSource | None:
     return None
 
 
+def _log_round(r, log) -> None:
+    log(f"  round {r.round} {r.source.version} {r.report.success_rate:.0%} "
+        f"{'ACCEPT' if r.accepted else 'reject'} {r.reason[:70]}")
+    if r.sandbox_error and r.sandbox_stage != "ok":  # say why, or every later number is a mystery
+        log("    sandbox " + r.sandbox_stage + ": " + r.sandbox_error.strip()[-1200:].replace("\n", "\n    "))
+
+
 def _heldout(task: TaskSpec, skill: SkillSource, env: str, cfg: TransferConfig) -> dict:
     seeds = _seeds(cfg.heldout_seeds)
     res = evaluate_source(task, skill, env, seeds, timeout_s=cfg.timeout_s, max_failures=len(seeds))
@@ -160,8 +167,7 @@ def build_library(cfg: TransferConfig, tref: TaskRef, store: LessonStore, agents
                    target=1.01, timeout_s=cfg.timeout_s, library=SkillLibrary(run_dir / "library" / src.robot),
                    history_path=run_dir / "history" / task.id / f"source-{src.robot}.json", gate="paired",
                    alpha=cfg.gate_alpha, lessons=store, robot=src.robot, lesson_policy="scoped",
-                   on_round=lambda r: log(f"  round {r.round} {r.source.version} {r.report.success_rate:.0%} "
-                                          f"{'ACCEPT' if r.accepted else 'reject'} {r.reason[:70]}"))
+                   on_round=lambda r: _log_round(r, log))
     lessons = []
     for r in res.rounds:
         if not r.lesson_proposed:
@@ -217,6 +223,8 @@ def transfer_task(cfg: TransferConfig, a: dict, store: LessonStore, agents: _Age
         log(f"[{task.id}] B/{cond}: start {start.version} (lessons applied {applied}, failed {[f[0] for f in failed]})")
         one = _heldout(task, start, tgt.env, cfg)
         log(f"  one-shot on {tgt.robot}: {one['success']}/{one['n']} ({one['rate']:.0%})")
+        if one["error"]:
+            log("    sandbox: " + one["error"].strip()[-1200:].replace("\n", "\n    "))
         rec = {"start": start.version, "applied": applied, "not_applied": failed, "one_shot": one}
         if cond != "copy" and cfg.target_rounds > 1 and one["rate"] < cfg.target_rate:
             res = run_loop(task, start, agents.repairer(task, tgt), tgt.env, rounds=cfg.target_rounds,
