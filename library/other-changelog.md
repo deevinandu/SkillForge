@@ -1,0 +1,3 @@
+# Other: changelog
+
+What was proposed and refuted, retired, or repaired, with why. Entries in `other.md` say what is true now; their history is here.

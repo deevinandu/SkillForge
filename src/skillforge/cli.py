@@ -2,6 +2,7 @@
 
     skillforge forge tasks/X.json --seed-skill pick_place --rounds 8 --rollouts 100 \\
         --improver claude|claude-code|fake|null [--budget-usd 5] [--gate paired|ci --gate-alpha 0.1]
+        [--lessons runs/lessons | --no-lessons] [--no-curate]
 
 Prints one line per round and writes runs/forge/<timestamp>/history.json (schema in
 skillforge.agents.loop) plus every evaluated version under runs/library/<task_id>/.
@@ -89,6 +90,8 @@ def cmd_forge(args: argparse.Namespace) -> int:
 
     task = TaskSpec.model_validate(json.loads(Path(args.task).read_text()))
     seed = load_seed_skill(args.seed_skill)
+    if args.no_lessons:
+        args.lessons = None
     try:
         improver = make_improver(args.improver, args)
     except MissingCredentials as e:
@@ -140,6 +143,12 @@ def cmd_forge(args: argparse.Namespace) -> int:
     )
     b = result.best
     print(f"stopped: {result.stopped}; best {b.source.version}: {b.report.summary()}")
+    proposed = [r.lesson_proposed for r in result.rounds if r.lesson_proposed]
+    if args.lessons and proposed:
+        if args.no_curate:
+            print(f"lessons proposed, not verified (--no-curate): {', '.join(proposed)}")
+        else:
+            _curate(proposed, task, args)
     usage = getattr(improver, "usage", None)
     if usage is not None and usage.calls:
         t = usage.totals()
@@ -148,6 +157,27 @@ def cmd_forge(args: argparse.Namespace) -> int:
             f"cache read {int(t['cache_read_input_tokens'])}), out {int(t['output_tokens'])}, est ${t['usd']:.4f}"
         )
     return 0
+
+
+def _curate(ids: list[str], task: TaskSpec, args: argparse.Namespace) -> None:
+    """Verify each lesson this run proposed with a FRESH improver on unseen seeds, then promote it
+    (scope decided by `admit`). Without this the lessons stay `proposed` and no one is shown them."""
+    from skillforge.agents import SkillLibrary
+    from skillforge.agents.curate import admit, verify_lesson
+    from skillforge.agents.lessons import LessonStore
+
+    store, lib = LessonStore(args.lessons), SkillLibrary(args.library)
+    for lid in ids:
+        les = store.get(lid)
+        if les.status != "proposed":
+            continue
+        parent, _ = lib.load(task.id, les.source.parent_version)
+        print(f"verifying lesson {lid} with a fresh improver...", flush=True)
+        les = verify_lesson(store, lid, task=task, parent=parent, make_env=args.env,
+                            improver_factory=lambda: make_improver(args.improver, args),
+                            seeds=_seed_range(args.verify_seeds), alpha=args.gate_alpha, timeout_s=args.timeout)
+        les = admit(store, lid)
+        print(f"  {lid}: {les.status}" + (f", scope {les.scope.label()}" if les.scope else ""))
 
 
 def _seed_range(s: str) -> list[int]:
@@ -209,6 +239,64 @@ def cmd_lessons(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_campaign(args: argparse.Namespace) -> int:
+    from skillforge.agents.campaign import CampaignConfig, TaskEntry, init_campaign, run_campaign
+    from skillforge.agents.lessons import LessonStore
+
+    if args.resume:  # the campaign's own task list and settings, as it started
+        root = Path(args.resume)
+        tasks = [TaskEntry(**t) for t in json.loads((root / "tasks.json").read_text())]
+        conf = json.loads((root / "campaign.json").read_text())
+        conf.pop("created_at", None)
+        cfg = CampaignConfig(**conf)
+    else:
+        tasks = [TaskEntry(**t) for t in json.loads(Path(args.tasks).read_text())]
+        cfg = CampaignConfig(dev_seeds=_seed_range(args.dev_seeds), unseen_seeds=_seed_range(args.unseen_seeds),
+                             heldout_seeds=_seed_range(args.heldout_seeds), verify_seeds=_seed_range(args.verify_seeds),
+                             per_mode=args.per_mode, total=args.total, timeout_s=args.timeout)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        root = init_campaign(Path(args.out) / stamp, tasks, cfg)
+        latest = Path(args.out) / "LATEST"
+        if latest.is_symlink() or not latest.exists():
+            latest.unlink(missing_ok=True)
+            latest.symlink_to(stamp)
+    lib = Path(args.library)
+    args.dev_seeds = args.dev_eval_seeds  # make_improver reads these names for claude-code
+    args.out = str(root)
+
+    def factory(env: str):
+        a = argparse.Namespace(**{**vars(args), "env": env})
+        return make_improver(args.improver, a)
+
+    print(f"campaign {root} ({len(tasks)} tasks), library {lib}", flush=True)
+    records = run_campaign(root, tasks, factory, LessonStore(lib / "entries"), cfg=cfg, default_env=args.env,
+                           load_seed=load_seed_skill, library_md=lib, rerun=not args.no_rerun,
+                           say=lambda m: print(m, flush=True))
+    print((root / "progress.md").read_text())
+    return 0 if records else 1
+
+
+def cmd_library(args: argparse.Namespace) -> int:
+    from skillforge.agents.lessons import LessonStore
+    from skillforge.agents.skill_library import lint, write_markdown
+
+    store = LessonStore(Path(args.library) / "entries")
+    if args.action == "render":
+        print(f"wrote {write_markdown(store, args.library)}")
+        return 0
+    if args.action == "lint":
+        bad = 0
+        for les in store.promoted():
+            for problem in lint(les):
+                bad += 1
+                print(f"{les.id}: {problem}")
+        print("OK" if not bad else f"{bad} problem(s)")
+        return 1 if bad else 0
+    for les in store.all():
+        print(f"{les.id:44s} {les.status:9s} {les.topic:10s} {les.scope.label() if les.scope else '-'}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="skillforge", description="CI/CD for robot behaviors")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -232,7 +320,12 @@ def build_parser() -> argparse.ArgumentParser:
     f.add_argument("--env", default="skillforge.sim:make_env", help="env factory as module:attr")
     f.add_argument("--library", default="runs/library")
     f.add_argument("--out", default="runs/forge")
-    f.add_argument("--lessons", default=None, help="scoped lesson library dir (docs/LESSONS.md); off when unset")
+    f.add_argument("--lessons", default="library/entries", help="the skill library's entries (docs/LESSONS.md)")
+    f.add_argument("--no-lessons", action="store_true", help="run without the lesson library (nothing shown, nothing filed)")
+    f.add_argument("--no-curate", action="store_true",
+                   help="leave this run's proposed lessons unverified (default: verify each with a fresh improver "
+                        "on unseen seeds, then promote it if it reproduces)")
+    f.add_argument("--verify-seeds", default="1000-1049", help="seeds for verifying a lesson (never gate or held-out seeds)")
     f.add_argument("--lesson-policy", choices=("scoped", "share_all", "none"), default="scoped",
                    help="which promoted lessons the improver sees: general + this robot's, all, or none")
     f.add_argument("--robot", default=None, help="robot name for lesson scope (default: the task's robot.name)")
@@ -270,6 +363,34 @@ def build_parser() -> argparse.ArgumentParser:
     ad.add_argument("id")
     ad.add_argument("--method", choices=("checking", "structure", "agent"), default="checking")
     lp.set_defaults(func=cmd_lessons)
+
+    c = sub.add_parser("campaign", help="ASPIRE campaign: workers repair tasks, a blind verifier checks, the library grows")
+    c.add_argument("tasks", nargs="?", help="JSON list of {task, seed_skill, robot?, env?, why?} (curriculum order)")
+    c.add_argument("--resume", help="a campaign root to continue (its tasks.json and campaign.json are used; every "
+                                    "finished task is skipped, an interrupted one continues from its attempts.jsonl)")
+    c.add_argument("--improver", required=True, choices=("claude", "claude-code", "fake", "null"),
+                   help="claude-code runs on your Claude Code login; claude bills the API; fake/null for tests")
+    c.add_argument("--out", default="runs/campaigns", help="campaign roots go here, one per run")
+    c.add_argument("--library", default="library", help="the skill library: entries/ (JSON) and the rendered .md")
+    c.add_argument("--env", default="skillforge.sim:make_env")
+    c.add_argument("--dev-seeds", default="0-19")
+    c.add_argument("--unseen-seeds", default="200-209")
+    c.add_argument("--heldout-seeds", default="300-349")
+    c.add_argument("--verify-seeds", default="400-409")
+    c.add_argument("--per-mode", type=int, default=3)
+    c.add_argument("--total", type=int, default=8, help="versions per task (ASPIRE: 8)")
+    c.add_argument("--no-rerun", action="store_true", help="skip the phase-3 rerun sweep")
+    c.add_argument("--timeout", type=float, default=1800.0)
+    c.add_argument("--model", default="claude-opus-5-5")
+    c.add_argument("--budget-usd", type=float, default=None)
+    c.add_argument("--per-call-budget-usd", type=float, default=5.0)
+    c.add_argument("--dev-eval-seeds", type=int, default=10, help="claude-code: seeds its ./dev_eval runs on")
+    c.set_defaults(func=cmd_campaign)
+
+    lib = sub.add_parser("library", help="the skill library: render the Markdown, lint entries, list them")
+    lib.add_argument("action", choices=("render", "lint", "list"))
+    lib.add_argument("--library", default="library")
+    lib.set_defaults(func=cmd_library)
     return p
 
 
