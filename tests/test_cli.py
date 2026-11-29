@@ -37,3 +37,19 @@ def test_seed_skill_resolution(tmp_path):
     f = tmp_path / "my_skill.py"
     f.write_text("class A:\n    def reset(self, t): pass\n    def act(self, o): pass\n")
     assert load_seed_skill(str(f)).entrypoint == "A"
+
+
+def test_cli_forge_from_scratch_starts_from_the_blank_skill(tmp_path, capsys):
+    from skillforge.cli import SCRATCH_DIRECTIVE
+
+    rc = main([
+        "forge", TASK, "--from-scratch", "--rounds", "1", "--rollouts", "5", "--improver", "null",
+        "--library", str(tmp_path / "lib"), "--out", str(tmp_path / "forge"),
+    ])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "seed scratch@0.0.0" in out and "0/5" in out  # the blank skill holds still: nothing succeeds
+    (hist,) = (tmp_path / "forge").glob("*/history.json")
+    meta = json.loads(hist.read_text())["meta"]
+    assert meta["from_scratch"] is True and meta["seed_skill"] == "blank:Scratch"
+    assert "do not read" in SCRATCH_DIRECTIVE  # ASPIRE: no external baseline code

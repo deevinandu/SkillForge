@@ -1,0 +1,4 @@
+I replaced the hold-still placeholder, which caused all the timeouts, with a closed-loop program: top-down grasp across the handle plane, upright carry, threading the handle along the peg while correcting from the observed mug pose, lower, release and retreat.
+The main fix after the first version (3/10) was a partial gripper command (0.9) instead of a full close, because the fingers closed to about 45 mm on the 65 mm mug and often would not reopen (I infer they were sinking into the thin wall).
+The remaining losses were the mug sliding out of the pads, and slowing the lift from 0.012 to 0.005 m per step took the 30-seed result from 24/30 to 30/30.
+Dev success went from a 0% baseline (0/100 on the gate seeds; the placeholder was not rerun on dev) to 99/100 on dev seeds, with one hand collision and slip failure (seed 100031).

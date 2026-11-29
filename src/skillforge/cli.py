@@ -83,17 +83,27 @@ def _fmt_round(rec) -> str:
     )
 
 
+SCRATCH_DIRECTIVE = (
+    "From-scratch run: the starting skill.py may be a placeholder that only holds still. If it is, "
+    "write the whole program yourself: study task.json and CONTEXT.md first, then replace the "
+    "placeholder (keep the class name). Use only the files in this directory; do not read or search "
+    "any other file on this machine (other skills, the repository, earlier runs)."
+)
+
+
 def cmd_forge(args: argparse.Namespace) -> int:
     from skillforge.agents import MissingCredentials, SkillLibrary, run_loop
     from skillforge.agents.lessons import LessonStore
 
     task = TaskSpec.model_validate(json.loads(Path(args.task).read_text()))
-    seed = load_seed_skill(args.seed_skill)
+    seed = load_seed_skill("blank:Scratch" if args.from_scratch else args.seed_skill)
     try:
         improver = make_improver(args.improver, args)
     except MissingCredentials as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    if args.from_scratch and hasattr(improver, "directive"):
+        improver.directive = SCRATCH_DIRECTIVE
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     out = Path(args.out) / stamp
@@ -102,7 +112,8 @@ def cmd_forge(args: argparse.Namespace) -> int:
         out, n = Path(args.out) / f"{stamp}-{n}", n + 1
     meta = {
         "task_file": str(args.task),
-        "seed_skill": args.seed_skill,
+        "seed_skill": "blank:Scratch" if args.from_scratch else args.seed_skill,
+        "from_scratch": bool(args.from_scratch),
         "improver": args.improver,
         "model": args.model if args.improver in ("claude", "claude-code") else None,
         "rounds": args.rounds,
@@ -215,6 +226,8 @@ def build_parser() -> argparse.ArgumentParser:
     f = sub.add_parser("forge", help="evaluate a seed skill and let an improver rewrite it")
     f.add_argument("task", help="path to a TaskSpec JSON file")
     f.add_argument("--seed-skill", default="pick_place", help="skillforge.skills module name, or path.py[:Class]")
+    f.add_argument("--from-scratch", action="store_true",
+                   help="start from the blank skill: the improver writes the first program itself (ASPIRE's v00)")
     f.add_argument("--rounds", type=int, default=8, help="evaluations, seed included")
     f.add_argument("--rollouts", type=int, default=100, help="seeds per evaluation (the same seeds every round)")
     f.add_argument("--target", type=float, default=0.9, help="stop once an accepted version reaches this success rate")

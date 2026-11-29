@@ -87,6 +87,7 @@ def resolve_robot_source(source: str, fetch: bool | None = None) -> Path:
     """
     if fetch is None:
         fetch = os.environ.get("SKILLFORGE_NO_FETCH") != "1"
+    source = source.partition("#")[0]  # "#variant" picks a robot profile, not a model file
     kind, _, rest = source.partition(":")
     if kind == "menagerie":
         robot, _, fname = rest.partition("/")

@@ -222,3 +222,30 @@ def test_hang_mug_hangs_the_mug(mj):
     task = load("franka_hang_mug")
     _, eps = evaluate(make_env, HangMug(), task, [0, 2])
     assert all(e.success for e in eps), [(e.seed, e.failure, e.failure_detail) for e in eps]
+
+
+# ---------------------------------------------------------------- naive seed (lesson-library study)
+
+
+def test_naive_seed_is_a_skill_and_handle_blind():
+    from skillforge.contracts import ObjectState
+    from skillforge.skills import HangMugNaive
+    from skillforge.skills import hang_mug_naive as naive_module
+
+    assert isinstance(HangMugNaive(), Skill)
+    src = SkillSource(name="hang_mug", version=HangMugNaive.version, code=inspect.getsource(naive_module),
+                      entrypoint="HangMugNaive")
+    assert isinstance(load_skill(src), Skill)
+    task = load("franka_hang_mug")
+    quats = []
+    for yaw in (0.0, 1.0, 2.5):
+        s = HangMugNaive()
+        s.reset(task)
+        q = (math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2))
+        obs = type("O", (), {})()
+        obs.ee_pos, obs.ee_quat = np.array([0.4, 0.0, 0.4]), np.array([0.0, 1.0, 0.0, 0.0])
+        obs.objects = {"mug": ObjectState(pos=(0.42, -0.12, 0.045), quat=q)}
+        s.act(obs)
+        quats.append(s.quat.copy())
+        assert abs(math.atan2(s.R_hang[1, 0], s.R_hang[0, 0]) - yaw) < 1e-9  # never turned
+    assert all(np.allclose(quats[0], qq) for qq in quats)  # same grasp whatever the handle does

@@ -1,0 +1,141 @@
+{
+  "id": "L001-handle-aware-rim-pinch-turn-to-the-peg-p",
+  "title": "Handle-aware rim pinch, turn to the peg, pinch deep",
+  "topic": "grasp",
+  "failure_signature": [
+    "collision",
+    "grasp_slip",
+    "wrong_placement"
+  ],
+  "trigger": "A handled object must be threaded onto a peg or hook and arrives at a random yaw; fingers hit the handle, the handle hole misses the peg, or a thin-wall rim pinch slips while carrying.",
+  "precondition": "The object is upright, and its handle direction and the peg axis are known; the wrist yaw range is known.",
+  "strategy": "Pinch the rim opposite the handle (else 90 degrees from it). Pick a hang yaw that puts the handle hole axis along the peg's horizontal direction. Choose pinch point, hang yaw, gripper flip and turn direction together so the wrist stays in range at the start and end of the turn. After lifting, rotate the held object to that yaw gradually, recomputing the hand position from the measured object-in-hand transform, then thread. If the pinch still slips, put the fingertips deeper below the rim (here 18 mm to 30 mm).",
+  "code": "across = math.atan2(self.axis[1], self.axis[0])\nfor phi_cost, phi in ((0.0, math.pi), (1.0, math.pi / 2), (1.0, -math.pi / 2)):\n    for yaw_g in (across + math.pi / 2, across - math.pi / 2):\n        short = _wrap(yaw_g - psi)\n        for turn in (short, short - math.copysign(2 * math.pi, short)):\n            for flip in (0.0, math.pi):\n                start = _wrap(psi + phi + flip - self.wrist_home_yaw)\n                end = start + turn\n                over = max(0.0, abs(start) - self.wrist_limit) + max(0.0, abs(end) - self.wrist_limit)\n                cost = 100 * over + phi_cost + 0.3 * (abs(start) + abs(end))\n                if best is None or cost < best[0]:\n                    best = (cost, self.wrist_home_yaw + start, phi, turn, _rz(yaw_g))\n# in the turn phase\nf = min(1.0, self.k * self.turn_rate / self.task.control_hz / max(abs(self.turn), 1e-6))\nR = _rz(self.yaw0 + f * self.turn)",
+  "params": {
+    "grasp_depth": 0.03,
+    "turn_rate": 0.8,
+    "wrist_limit": 2.0
+  },
+  "source": {
+    "robot": "franka_panda",
+    "task_id": "franka_hang_mug",
+    "skill": "hang_mug_naive",
+    "parent_version": "0.1.0",
+    "version": "0.1.1",
+    "gate": {
+      "n": 100,
+      "both": 28,
+      "best_only": 0,
+      "cand_only": 71,
+      "neither": 1,
+      "p_value": 4.235164736271502e-22
+    },
+    "success_before": 0.28,
+    "success_after": 0.99,
+    "heldout": null,
+    "diff": "--- hang_mug_naive@0.1.0\n+++ hang_mug_naive@0.1.1\n@@ -59,8 +59,8 @@\n class HangMugNaive:\n     name = \"hang_mug\"\n-    version = \"0.0.1\"\n+    version = \"0.1.1\"\n \n     # grasp (robot-specific: finger length and pad size)\n-    grasp_depth = 0.018  # metres from the rim top down to the fingertip centre\n+    grasp_depth = 0.03 # metres from the rim top down to the fingertip centre\n     open_cmd = 0.5  # gripper command while straddling the wall (0.5 = 40 mm on the Franka Hand)\n     hover = 0.08  # metres above the grasp before descending\n@@ -78,4 +78,5 @@\n     thread_speed = 0.03\n     tol = 0.004\n+    turn_rate = 0.8  # rad/s, turning the held mug\n     # wrist (robot-specific: Franka joint 7 against the down-pointing hand)\n     wrist_home_yaw = -math.pi / 2  # closing-axis yaw of the home orientation\n@@ -123,4 +124,21 @@\n         return p - self.R_hang @ self.loop_c + np.array([0.0, 0.0, dz])\n \n+    def _plan_grasp(self, psi: float):\n+        \"\"\"Choose the pinch point (angle phi from the handle) and the hang yaw together: stay off\n+        the handle, turn the handle hole onto the peg axis, keep the wrist in range at both ends.\"\"\"\n+        across = math.atan2(self.axis[1], self.axis[0])  # the hole (mug y) goes along the peg\n+        best = None\n+        for phi_cost, phi in ((0.0, math.pi), (1.0, math.pi / 2), (1.0, -math.pi / 2)):\n+            for yaw_g in (across + math.pi / 2, across - math.pi / 2):\n+                for turn in (_wrap(yaw_g - psi), _wrap(yaw_g - psi) - math.copysign(2 * math.pi, _wrap(yaw_g - psi))):\n+                    for flip in (0.0, math.pi):  # a parallel gripper is the same turned by pi\n+                        start = _wrap(psi + phi + flip - self.wrist_home_yaw)\n+                        end = start + turn\n+                        over = max(0.0, abs(start) - self.wrist_limit) + max(0.0, abs(end) - self.wrist_limit)\n+                        cost = 100 * over + phi_cost + 0.3 * (abs(start) + abs(end))\n+                        if best is None or cost < best[0]:\n+                            best = (cost, self.wrist_home_yaw + start, phi, turn, _rz(yaw_g))\n+        return best[1:]\n+\n     # ---------------------------------------------------------------- motion\n \n@@ -167,10 +185,9 @@\n                 return self._act()\n             psi = math.atan2(m_rot[1, 0], m_rot[0, 0])  # the mug's current yaw\n-            beta0 = self.wrist_home_yaw  # handle-blind: close along the home axis\n-            self.R_hang = _rz(psi)  # and hang it at the yaw it has now\n+            beta0, phi, self.turn_plan, self.R_hang = self._plan_grasp(psi)\n             r_hand = _down_hand(beta0)\n             self.quat = _mat_to_quat(r_hand)\n-            u = np.array([math.cos(beta0), math.sin(beta0), 0.0])  # pinch on this side of the rim\n-            self.g_pos = m_pos - u * (self.r_out - self.wall / 2) + np.array([0, 0, self.half_h - self.grasp_depth])\n+            u = np.array([math.cos(psi + phi), math.sin(psi + phi), 0.0])  # pinched side of the rim\n+            self.g_pos = m_pos + u * (self.r_out - self.wall / 2) + np.array([0, 0, self.half_h - self.grasp_depth])\n             self.grip = 0.0\n             self._next(\"approach\")\n@@ -205,10 +222,18 @@\n                 self._next(\"turn\")\n         elif self.phase == \"turn\":\n-            pre = self._mug_at_s(self.pre_s)\n-            p, q = self._ee_for_mug(pre, self.R_hang)\n-            above = p.copy()\n-            above[2] = max(above[2], self.ref[2])\n+            # turn the mug a little at a time: a jump in the target could take the wrist the long way\n+            if self.k == 1:\n+                self.yaw0 = math.atan2(m_rot[1, 0], m_rot[0, 0])\n+                goal_yaw = math.atan2(self.R_hang[1, 0], self.R_hang[0, 0])\n+                # the planned turn (its direction matters to the wrist), corrected for the measured yaw\n+                self.turn = self.turn_plan + _wrap(goal_yaw - self.yaw0 - self.turn_plan)\n+            f = min(1.0, self.k * self.turn_rate / self.task.control_hz / max(abs(self.turn), 1e-6))\n+            R = _rz(self.yaw0 + f * self.turn)\n+            pre = self.root + self.pre_s * (self.tip - self.root) - R @ self.loop_c\n+            p, q = self._ee_for_mug(pre, R)\n+            p[2] = max(p[2], self.ref[2])\n             self.quat = q\n-            if self._goto(obs, above, self.carry_speed) and self._quat_close(obs.ee_quat, q):\n+            arrived = self._goto(obs, p, self.carry_speed)\n+            if f >= 1.0 and ((arrived and self._quat_close(obs.ee_quat, q)) or self.k > 200):\n                 self._next(\"pre\")\n         elif self.phase == \"pre\":\n",
+    "created_at": "2026-11-29T05:49:31+00:00"
+  },
+  "agent_scope": {
+    "kind": "general",
+    "robot": null
+  },
+  "agent_reason": "Avoiding the handle and aligning the hole with the peg are object geometry and should help any arm with a parallel gripper; the 30 mm depth and the wrist limits depend on the Franka's fingers and joint 7 and need retuning. Only tested in sim on the Franka.",
+  "structural_scope": "code",
+  "scope": {
+    "kind": "general",
+    "robot": null
+  },
+  "scope_method": "checking",
+  "scope_checks": [
+    {
+      "robot": "franka_panda_locked",
+      "task_id": "panda_locked_hang_mug",
+      "base_version": "0.1.0",
+      "applied_version": null,
+      "n": 0,
+      "both": 0,
+      "best_only": 0,
+      "cand_only": 0,
+      "neither": 0,
+      "p_gain": 1.0,
+      "p_loss": 1.0,
+      "verdict": "not_applied",
+      "note": "ImproverError: claude-code produced no valid skill (workspace /home/vika/sf_runs/check_L001/claude_code/panda_locked_hang_mug/20261129T010053-0.1.0); last error: sandbox smoke failed:\nTraceback (most recent call last):\n  File \"/home/vika/SkillForge/src/skillforge/agents/_sandbox_worker.py\", line 80, in main\n    env = make_env(task)\n  File \"/home/vika/SkillForge/src/skillforge/sim/__init__.py\", line 36, in make_env\n    return MujocoEnv(task, **kwargs)\n  File \"/home/vika/SkillForge/src/skillforge/sim/mujoco_env.py\", line 148, in __init__\n    self.model = self._build()\n                 ~~~~~~~~~~~^^\n  File \"/home/vika/SkillForge/src/skillforge/sim/mujoco_env.py\", line 171, in _build\n    path = resolve_robot_source(rs.source)\n  File \"/home/vika/SkillForge/src/skillforge/sim/assets.py\", line 98, in resolve_robot_source\n    raise AssetError(f\"model file {path} not found (run `python -m skillforge.sim.assets`)\")\nskillforge.sim.assets.AssetError: model file /home/vika/SkillForge/assets/cache/mujoco_menagerie/franka_emika_panda#locked/scene.xml not found (run `python -m skillforge.sim.assets`)\n",
+      "at": "2026-11-29T06:02:35+00:00"
+    },
+    {
+      "robot": "franka_panda_locked",
+      "task_id": "panda_locked_hang_mug",
+      "base_version": "0.1.0",
+      "applied_version": null,
+      "n": 0,
+      "both": 0,
+      "best_only": 0,
+      "cand_only": 0,
+      "neither": 0,
+      "p_gain": 1.0,
+      "p_loss": 1.0,
+      "verdict": "not_applied",
+      "note": "ImproverError: claude-code produced no valid skill (workspace /home/vika/sf_runs/check_L001b/claude_code/panda_locked_hang_mug/20261129T010308-0.1.0); last error: sandbox smoke failed:\nTraceback (most recent call last):\n  File \"/home/vika/SkillForge/src/skillforge/agents/_sandbox_worker.py\", line 80, in main\n    env = make_env(task)\n  File \"/home/vika/SkillForge/src/skillforge/sim/__init__.py\", line 36, in make_env\n    return MujocoEnv(task, **kwargs)\n  File \"/home/vika/SkillForge/src/skillforge/sim/mujoco_env.py\", line 148, in __init__\n    self.model = self._build()\n                 ~~~~~~~~~~~^^\n  File \"/home/vika/SkillForge/src/skillforge/sim/mujoco_env.py\", line 171, in _build\n    path = resolve_robot_source(rs.source)\n  File \"/home/vika/SkillForge/src/skillforge/sim/assets.py\", line 98, in resolve_robot_source\n    raise AssetError(f\"model file {path} not found (run `python -m skillforge.sim.assets`)\")\nskillforge.sim.assets.AssetError: model file /home/vika/SkillForge/assets/cache/mujoco_menagerie/franka_emika_panda#locked/scene.xml not found (run `python -m skillforge.sim.assets`)\n",
+      "at": "2026-11-29T06:04:04+00:00"
+    },
+    {
+      "robot": "franka_panda_locked",
+      "task_id": "panda_locked_hang_mug",
+      "base_version": "0.1.0",
+      "applied_version": "0.1.1",
+      "n": 50,
+      "both": 22,
+      "best_only": 0,
+      "cand_only": 28,
+      "neither": 0,
+      "p_gain": 3.725290298461914e-9,
+      "p_loss": 1.0,
+      "verdict": "helps",
+      "note": "",
+      "at": "2026-11-29T06:10:33+00:00"
+    }
+  ],
+  "status": "promoted",
+  "verification": {
+    "seeds": [
+      1000,
+      1049,
+      50
+    ],
+    "attempts_used": 1,
+    "alpha": 0.1,
+    "base_version": "0.1.0",
+    "base_success_rate": 0.44,
+    "attempts": [
+      {
+        "version": "0.1.1",
+        "success_rate": 1.0,
+        "paired": {
+          "n": 50,
+          "both": 22,
+          "best_only": 0,
+          "cand_only": 28,
+          "neither": 0,
+          "p_value": 3.725290298461914e-9
+        },
+        "passed": true,
+        "error": ""
+      }
+    ],
+    "verdict": "verified"
+  },
+  "grades": [],
+  "replaces": null,
+  "history": [
+    "2026-11-29T05:49:31+00:00 proposed from franka_panda/franka_hang_mug 0.1.1",
+    "2026-11-29T05:56:40+00:00 verified",
+    "2026-11-29T05:57:12+00:00 scope robot:franka_panda by checking",
+    "2026-11-29T05:57:12+00:00 promoted",
+    "2026-11-29T06:02:35+00:00 checked on franka_panda_locked/panda_locked_hang_mug: not_applied",
+    "2026-11-29T06:04:04+00:00 checked on franka_panda_locked/panda_locked_hang_mug: not_applied",
+    "2026-11-29T06:10:33+00:00 checked on franka_panda_locked/panda_locked_hang_mug: helps",
+    "2026-11-29T06:22:12+00:00 scope general by checking"
+  ]
+}

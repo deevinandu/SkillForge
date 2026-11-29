@@ -113,10 +113,41 @@ class PandaProfile(RobotProfile):
         return float(sum(data.qpos[model.joint(j).qposadr[0]] for j in self.finger_joints))
 
 
+@dataclass(frozen=True)
+class PandaLockedProfile(PandaProfile):
+    """A second robot TYPE for the scoped-library study when no other arm is available: the
+    Panda with joint 3 held at its home angle (a 6-DoF arm, so no elbow swivel to spare, as on the
+    6-DoF Kinova Gen3) and joint 7, the wrist turn, narrowed to `wrist_range` either side of home
+    (the Franka allows about +-2.9 rad). A weak substitute for a different arm: same links, hand
+    and gripper. Label results from it as such.
+
+    Joint 3 is left out of the controlled joints; its position servo keeps its zero command, which
+    is the home angle, so it stays put."""
+
+    name: str = "franka_panda_locked"
+    arm_joints: tuple[str, ...] = ("joint1", "joint2", "joint4", "joint5", "joint6", "joint7")
+    arm_actuators: tuple[str, ...] = ("actuator1", "actuator2", "actuator4", "actuator5", "actuator6", "actuator7")
+    home: tuple[float, ...] = (0.0, 0.0, -1.57079, 0.0, 1.57079, 0.7853)
+    locked_joint: str = "joint3"
+    wrist_joint: str = "joint7"
+    wrist_actuator: str = "actuator7"
+    wrist_range: float = 1.6  # rad either side of the home angle
+
+    def prepare(self, spec: mujoco.MjSpec, *, closed_pad_gap: float) -> None:
+        super().prepare(spec, closed_pad_gap=closed_pad_gap)
+        j = spec.joint(self.locked_joint)
+        j.range = [-1e-3, 1e-3]  # its servo holds 0 (home); the limit only keeps contacts honest
+        w0 = self.home[-1]
+        lo, hi = w0 - self.wrist_range, w0 + self.wrist_range
+        spec.joint(self.wrist_joint).range = [lo, hi]
+        spec.actuator(self.wrist_actuator).ctrlrange = [lo, hi]
+
+
 # ------------------------------------------------------------------ registry
 
 _REGISTRY: dict[str, Callable[[], RobotProfile]] = {
     "menagerie:franka_emika_panda": PandaProfile,
+    "menagerie:franka_emika_panda#locked": PandaLockedProfile,
 }
 
 

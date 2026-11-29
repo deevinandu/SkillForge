@@ -1,0 +1,4 @@
+I replaced the hold-still placeholder (the cause of the 100/100 timeouts) with a full program: pinch the rim opposite the handle, turn the mug to the peg, thread it using the measured mug-in-hand pose, lower, release and retreat.
+After the first version scored 92/100 on dev seeds, I shortened the insertion so the hand clears the post and side peg, pre-shaped the gripper to 48 mm to stop finger-mug contact on approach, and deepened the pinch to 35 mm against slips (I also added a wait for the wrist to finish turning and a penalty for post-side pinches, neither of which changed the score).
+Dev success is now 99/100; the placeholder was not run on dev seeds, and its baseline is 0/100 on the gate seeds.
+The one remaining dev failure (seed 100073) slips repeatedly and ends with the hand touching the right-hand peg; I did not fix it.
