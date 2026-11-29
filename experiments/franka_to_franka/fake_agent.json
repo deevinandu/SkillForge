@@ -1,0 +1,235 @@
+{
+  "_comment": "Scripted stand-in for the coding agent (agents/scripted.py), per task and arm. Each step: a code edit and the lesson the agent would write about it, with ITS scope label (which checking may overrule). Tests the pipeline only.",
+  "franka_rebuild_domino_chain": {
+    "franka_lab_1": [
+      {
+        "note": "grip waits on the measured width",
+        "insert_after": [
+          [
+            "# ---------------------------------------------------------------- geometry",
+            "\n\nclass GripSettled(Node):\n    \"\"\"Close, then wait until the fingers have started closing AND their measured width has been\n    steady for `still` steps (at least `min_steps`, at most `max_steps`), then arm the hold monitor.\n    A fixed wait is tuned to one gripper's timing; this waits for whatever this arm's gripper does.\"\"\"\n\n    def __init__(self, min_steps: int = 4, max_steps: int = 60, still: int = 4, eps: float = 0.0004,\n                 miss_dist: float = 0.03, name: str = \"grip\"):\n        self.min_steps, self.max_steps, self.still, self.eps = min_steps, max_steps, still, eps\n        self.miss_dist, self.name = miss_dist, name\n        self.reset()\n\n    def reset(self) -> None:\n        self.n, self.calm, self.w, self.w0, self.at = 0, 0, None, None, None\n\n    def tick(self, obs, ctx):\n        if self.at is None:\n            self.at, self.w0 = obs.ee_pos.copy(), float(obs.gripper_width)\n        w = float(obs.gripper_width)\n        self.calm = self.calm + 1 if self.w is not None and abs(w - self.w) < self.eps else 0\n        self.w = w\n        started = w < self.w0 - 0.002\n        if (self.n >= self.min_steps and started and self.calm >= self.still) or self.n >= self.max_steps:\n            if ctx.obj is not None and ctx.obj_pos is not None:\n                far = float(np.linalg.norm(ctx.obj_pos - obs.ee_pos))\n                if w < ctx.monitor.width_eps and far > self.miss_dist:\n                    return None, fail(f\"grasp_miss:empty({far:.3f}m)\")\n                ctx.monitor.arm(obs, ctx.obj_pos)\n            return None, DONE\n        self.n += 1\n        return Action(ee_pos=self.at, ee_quat=ctx.quat, gripper=1.0), RUNNING\n"
+          ]
+        ],
+        "replace": [
+          [
+            "grip(settle=st),",
+            "GripSettled(min_steps=st),"
+          ]
+        ],
+        "lesson": {
+          "title": "Wait for the gripper to finish closing, not a fixed number of steps",
+          "topic": "grasp",
+          "failure_signature": [
+            "grasp_miss",
+            "grasp_slip"
+          ],
+          "trigger": "grasps miss or slip right after closing; the hand lifts while the fingers are still moving",
+          "strategy": "after the close command, hold the hand still until the measured finger width has started to drop and then stayed steady for a few steps (cap the wait); only then arm the hold check and lift",
+          "scope": "general",
+          "scope_reason": "every gripper takes some time to close; waiting on the measured width adapts to whichever arm runs it",
+          "code": "if started and width steady for 4 steps: arm monitor, lift"
+        }
+      },
+      {
+        "note": "grasp 4 mm deeper on lab_1",
+        "replace": [
+          [
+            "    grasp_depth = 0.022",
+            "    grasp_depth = 0.026"
+          ]
+        ],
+        "lesson": {
+          "title": "Grasp standing dominoes 4 mm deeper on franka_lab_1",
+          "topic": "grasp",
+          "failure_signature": [
+            "grasp_slip"
+          ],
+          "trigger": "the pads catch only the top of a standing domino and it twists out while carried",
+          "strategy": "set ReplaceDomino.grasp_depth to 0.026 (from 0.022): this arm's hand ends ~4 mm above the commanded height",
+          "scope": "robot:franka_lab_1",
+          "scope_reason": "compensates this arm's height offset",
+          "code": "",
+          "params": {
+            "grasp_depth": 0.026
+          }
+        }
+      }
+    ],
+    "franka_lab_2": [
+      {
+        "note": "grip waits on the measured width (own fix, if not given)",
+        "insert_after": [
+          [
+            "# ---------------------------------------------------------------- geometry",
+            "\n\nclass GripSettled(Node):\n    \"\"\"Close, then wait until the fingers have started closing AND their measured width has been\n    steady for `still` steps (at least `min_steps`, at most `max_steps`), then arm the hold monitor.\n    A fixed wait is tuned to one gripper's timing; this waits for whatever this arm's gripper does.\"\"\"\n\n    def __init__(self, min_steps: int = 4, max_steps: int = 60, still: int = 4, eps: float = 0.0004,\n                 miss_dist: float = 0.03, name: str = \"grip\"):\n        self.min_steps, self.max_steps, self.still, self.eps = min_steps, max_steps, still, eps\n        self.miss_dist, self.name = miss_dist, name\n        self.reset()\n\n    def reset(self) -> None:\n        self.n, self.calm, self.w, self.w0, self.at = 0, 0, None, None, None\n\n    def tick(self, obs, ctx):\n        if self.at is None:\n            self.at, self.w0 = obs.ee_pos.copy(), float(obs.gripper_width)\n        w = float(obs.gripper_width)\n        self.calm = self.calm + 1 if self.w is not None and abs(w - self.w) < self.eps else 0\n        self.w = w\n        started = w < self.w0 - 0.002\n        if (self.n >= self.min_steps and started and self.calm >= self.still) or self.n >= self.max_steps:\n            if ctx.obj is not None and ctx.obj_pos is not None:\n                far = float(np.linalg.norm(ctx.obj_pos - obs.ee_pos))\n                if w < ctx.monitor.width_eps and far > self.miss_dist:\n                    return None, fail(f\"grasp_miss:empty({far:.3f}m)\")\n                ctx.monitor.arm(obs, ctx.obj_pos)\n            return None, DONE\n        self.n += 1\n        return Action(ee_pos=self.at, ee_quat=ctx.quat, gripper=1.0), RUNNING\n"
+          ]
+        ],
+        "replace": [
+          [
+            "grip(settle=st),",
+            "GripSettled(min_steps=st),"
+          ]
+        ]
+      },
+      {
+        "note": "grasp depth for lab_2 (from the seed)",
+        "replace": [
+          [
+            "    grasp_depth = 0.022",
+            "    grasp_depth = 0.019"
+          ]
+        ]
+      },
+      {
+        "note": "grasp depth for lab_2 (from lab_1's)",
+        "replace": [
+          [
+            "    grasp_depth = 0.026",
+            "    grasp_depth = 0.019"
+          ]
+        ]
+      }
+    ]
+  },
+  "franka_stack_cylinder_pyramid": {
+    "franka_lab_1": [
+      {
+        "note": "wait 24 steps after closing",
+        "insert_after": [
+          [
+            "    tol = 0.002",
+            "    settle_steps = 24  # steps after the close command before lifting"
+          ]
+        ],
+        "lesson": {
+          "title": "Wait 24 steps after closing before lifting a cylinder",
+          "topic": "grasp",
+          "failure_signature": [
+            "grasp_slip",
+            "wrong_placement"
+          ],
+          "trigger": "cans are lifted before the fingers have clamped them and hang low or slip",
+          "strategy": "set SpotPlace.settle_steps = 24 (PickPlace's default is 10)",
+          "scope": "general",
+          "scope_reason": "every gripper needs time to close",
+          "code": "",
+          "params": {
+            "settle_steps": 24
+          }
+        }
+      }
+    ],
+    "franka_lab_2": [
+      {
+        "note": "longer wait on lab_2 (from lab_1's)",
+        "replace": [
+          [
+            "    settle_steps = 24",
+            "    settle_steps = 32"
+          ]
+        ]
+      },
+      {
+        "note": "longer wait on lab_2 (from the seed)",
+        "insert_after": [
+          [
+            "    tol = 0.002",
+            "    settle_steps = 32  # steps after the close command before lifting"
+          ]
+        ]
+      }
+    ]
+  },
+  "franka_hang_mug": {
+    "franka_lab_1": [
+      {
+        "note": "close until the width settles",
+        "insert_after": [
+          [
+            "        self.phase, self.k = phase, 0",
+            "\n    def _closed(self, obs: Observation) -> bool:\n        \"\"\"The fingers have started closing and their width has been steady for 4 steps (or 60\n        steps have passed): a fixed wait is tuned to one gripper's timing.\"\"\"\n        h = self.__dict__.setdefault(\"_wh\", [])\n        if self.k <= 1:\n            h.clear()\n        h.append(float(obs.gripper_width))\n        if self.k > 60:\n            return True\n        return len(h) >= 5 and h[0] - h[-1] > 0.002 and max(h[-4:]) - min(h[-4:]) < 0.0004"
+          ]
+        ],
+        "replace": [
+          [
+            "            if self.k >= self.grip_steps:",
+            "            if self.k >= self.grip_steps and self._closed(obs):"
+          ]
+        ],
+        "lesson": {
+          "title": "Wait for the gripper to finish closing, not a fixed number of steps",
+          "topic": "grasp",
+          "failure_signature": [
+            "grasp_miss",
+            "grasp_slip"
+          ],
+          "trigger": "grasps miss or slip right after closing; the hand lifts while the fingers are still moving",
+          "strategy": "after the close command, hold the hand still until the measured finger width has started to drop and then stayed steady for a few steps (cap the wait); only then arm the hold check and lift",
+          "scope": "general",
+          "scope_reason": "every gripper takes some time to close; waiting on the measured width adapts to whichever arm runs it",
+          "code": "if started and width steady for 4 steps: arm monitor, lift"
+        }
+      },
+      {
+        "note": "grasp the rim 4 mm deeper on lab_1",
+        "replace": [
+          [
+            "    grasp_depth = 0.018",
+            "    grasp_depth = 0.022"
+          ]
+        ],
+        "lesson": {
+          "title": "Grasp the mug rim 4 mm deeper on franka_lab_1",
+          "topic": "grasp",
+          "failure_signature": [
+            "grasp_slip",
+            "object_dropped"
+          ],
+          "trigger": "the fingers hold only the top of the mug wall and it tips in the hand while carried",
+          "strategy": "set HangMug.grasp_depth to 0.022 (from 0.018): this arm's hand ends ~4 mm above the commanded height",
+          "scope": "robot:franka_lab_1",
+          "scope_reason": "compensates this arm's height offset",
+          "code": "",
+          "params": {
+            "grasp_depth": 0.022
+          }
+        }
+      }
+    ],
+    "franka_lab_2": [
+      {
+        "note": "close until the width settles (own fix, if not given)",
+        "insert_after": [
+          [
+            "        self.phase, self.k = phase, 0",
+            "\n    def _closed(self, obs: Observation) -> bool:\n        \"\"\"The fingers have started closing and their width has been steady for 4 steps (or 60\n        steps have passed): a fixed wait is tuned to one gripper's timing.\"\"\"\n        h = self.__dict__.setdefault(\"_wh\", [])\n        if self.k <= 1:\n            h.clear()\n        h.append(float(obs.gripper_width))\n        if self.k > 60:\n            return True\n        return len(h) >= 5 and h[0] - h[-1] > 0.002 and max(h[-4:]) - min(h[-4:]) < 0.0004"
+          ]
+        ],
+        "replace": [
+          [
+            "            if self.k >= self.grip_steps:",
+            "            if self.k >= self.grip_steps and self._closed(obs):"
+          ]
+        ]
+      },
+      {
+        "note": "rim depth for lab_2 (from the seed)",
+        "replace": [
+          [
+            "    grasp_depth = 0.018",
+            "    grasp_depth = 0.016"
+          ]
+        ]
+      },
+      {
+        "note": "rim depth for lab_2 (from lab_1's)",
+        "replace": [
+          [
+            "    grasp_depth = 0.022",
+            "    grasp_depth = 0.016"
+          ]
+        ]
+      }
+    ]
+  }
+}

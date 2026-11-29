@@ -7,10 +7,20 @@ import sys
 def default_mujoco_gl() -> None:
     """Pick a headless GL backend if none is set. MuJoCo reads MUJOCO_GL once, at import.
 
-    CPU-only Linux box: osmesa (needs libosmesa6). GPU box: export MUJOCO_GL=egl yourself.
+    Linux without a DISPLAY (a server, or the evaluation sandbox, which drops DISPLAY): osmesa if
+    libOSMesa is installed, else egl if libEGL is (a desktop with a GPU driver has it, often not
+    libosmesa6: `import mujoco` then failed in the sandbox with 'NoneType has no attribute
+    glGetError', 2026-11-29), else osmesa as before. Set MUJOCO_GL yourself to choose.
     """
     if "MUJOCO_GL" not in os.environ and not os.environ.get("DISPLAY") and sys.platform.startswith("linux"):
-        os.environ["MUJOCO_GL"] = "osmesa"
+        from ctypes.util import find_library
+
+        if find_library("OSMesa"):
+            os.environ["MUJOCO_GL"] = "osmesa"
+        elif find_library("EGL"):
+            os.environ["MUJOCO_GL"] = "egl"
+        else:
+            os.environ["MUJOCO_GL"] = "osmesa"
 
 
 default_mujoco_gl()

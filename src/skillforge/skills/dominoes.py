@@ -1209,7 +1209,7 @@ class ToppleChain:
     pose_failures = ("no_upright_pose", "no_clear_grasp", "timeout:descend", "stalled", "timeout:carry",
                      "timeout:to_turn", "timeout:approach", "ik")
     # time: a job is started only if it, the repairs still to do and a push fit in the steps left
-    cost = {"standup": 380, "relay": 260, "repair": 160, "push": 200, "ledge": 520}
+    cost = {"standup": 380, "relay": 260, "repair": 160, "push": 200, "ledge": 580}
 
     def reset(self, task: TaskSpec) -> None:
         conds = success_conditions(task.success)
@@ -1248,6 +1248,7 @@ class ToppleChain:
         self.relays = {k: 0 for k in self.order}
         self.fails: dict[str, list[str]] = {k: [] for k in self.order}
         self.need_relay: set[str] = set()
+        self.fell_early: set[str] = set()
         self.infeasible: dict[str, str] = {}
         self.out_of_time = False
         self.max_steps = int(task.max_steps)
@@ -1355,6 +1356,21 @@ class ToppleChain:
         for k in self.order:  # leaning for a while now: it rests on something; judge it as fallen
             if st[k] == "leaning":
                 st[k] = "down" if self.fell_right.get(k) else "down_bad"
+        early = [k for k in self.order if st[k] == "down" and k not in self.infeasible]
+        per = self.cost["relay"] + max(self.cost["ledge"], self.cost["standup"]) + self.cost["repair"]
+        others = sum(1 for k in self.order if st[k] in ("down_bad", "misplaced"))
+        if (early and not self.pushed and self.stand_up and not self.out_of_time
+                and self.max_steps - self.steps >= per * (len(early) + others) + self.cost["push"]):
+            # Before the robot's own push, a domino lying the chain's way fell early (knocked while
+            # another was handled): stand it up again too, so the whole row falls in one go rather
+            # than in pieces (MuJoCo retopple seed 1: two fell early and were pushed separately).
+            # Only when there is time for all of them; otherwise they count as toppled.
+            for k in early:
+                if True:
+                    st[k] = "down_bad"
+                    if k not in self.fell_early:
+                        self.fell_early.add(k)
+                        self.log.append(f"{self.steps}:{k} fell early: stand it up again [{summary}]")
         # Before the robot's own push, a domino that is not standing and did not fall the chain's
         # way is rebuilt: stood up in a clear spot (then repaired onto its spot like any other).
         # Top of a pile first, so nothing is resting on the one being picked.
