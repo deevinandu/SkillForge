@@ -134,6 +134,20 @@ def _decimated(frame, k: int):
                        T_world_cam=frame.T_world_cam, t=frame.t, name=frame.name)
 
 
+def _quat_of(d) -> np.ndarray:
+    from .cans import detection_quat
+
+    return detection_quat(d) if hasattr(d, "lying") else yaw_quat(0.0)
+
+
+def _lying(q) -> bool:
+    """Is the object's axis (its z) closer to horizontal than vertical? None: unknown -> upright."""
+    if q is None:
+        return False
+    w, x, y, z = (float(v) for v in q)
+    return abs(1 - 2 * (x * x + y * y)) < 0.5  # R[2, 2], the axis' vertical component
+
+
 class TablePerception:
     """Bookkeeping for precision, the camera for change: what the lab uses for the can tasks.
 
@@ -183,6 +197,7 @@ class TablePerception:
 
     def _reset_state(self) -> None:
         self.pos: dict[str, np.ndarray] = {}
+        self.quat: dict[str, np.ndarray] = {}  # last measured orientation (upright, or lying with its axis)
         self.held: str | None = None
         self.dropped: set[str] = set()
         self.offset = np.zeros(3)
@@ -222,7 +237,7 @@ class TablePerception:
         for d in dets:
             p = np.array([d.xy[0], d.xy[1], d.z])
             if d.layer == 0 or any(abs(q[2] - (p[2] - H)) < 0.4 * H and np.linalg.norm(q[:2] - p[:2]) < reach for q in below):
-                out.append(p)
+                out.append(np.r_[p, _quat_of(d)])  # position, then orientation (w, x, y, z)
         return out
 
     def _initial(self, obs) -> None:
@@ -231,6 +246,7 @@ class TablePerception:
             return
         est = self.inner.estimate([frame], obs)  # names from the task's start poses
         self.pos = {n: e.pos.copy() for n, e in est.items() if e.found}
+        self.quat = {n: np.asarray(e.quat, float).copy() for n, e in est.items() if e.found}
         self.last_measure = self.clock()
         self.n_measures += 1
 
@@ -258,20 +274,25 @@ class TablePerception:
         `ee`: the hand when the frame was captured; cans under the arm then are not moved."""
         names = [n for n in self.pos if n != self.held]
         free = list(range(len(dets)))
-        pairs = sorted((float(np.linalg.norm(dets[k] - self.pos[n])), n, k) for n in names for k in free)
+        pairs = sorted((float(np.linalg.norm(dets[k][:3] - self.pos[n])), n, k) for n in names for k in free)
         matched: dict[str, int] = {}
         for d, n, k in pairs:  # 1) each record to the nearest detection within `moved`: it has not moved
             if n in matched or k not in free or d > self.moved:
                 continue
             matched[n] = k
             free.remove(k)
+            if _lying(dets[k][3:]) != _lying(self.quat.get(n)):  # tipped over (or stood up) in place: real
+                self.pos[n], self.quat[n] = dets[k][:3].copy(), dets[k][3:].copy()
+                self.events.append(f"perception:tipped:{n}")
+            elif _lying(dets[k][3:]):  # a lying can's axis is measured, not booked: keep the latest
+                self.quat[n] = dets[k][3:].copy()
         # 2) the rest to what is left, nearest first. A missing detection usually means hidden (by the
         # arm), not moved: only a can that slipped moves at once; any other needs the same new
         # detection in two measurements in a row (twin, 2026-11-27: a hidden can's record jumped to a
         # ghost for one measurement).
         moved_names = [n for n in names if n not in matched
                        and (n in self.dropped or not self._shadowed(self.pos[n], ee))]
-        pairs = sorted((float(np.linalg.norm(dets[k] - self.pos[n])), n, k) for n in moved_names for k in free)
+        pairs = sorted((float(np.linalg.norm(dets[k][:3] - self.pos[n])), n, k) for n in moved_names for k in free)
         candidates: dict[str, np.ndarray] = {}
         for _d, n, k in pairs:
             if n in matched or k not in free:
@@ -279,8 +300,8 @@ class TablePerception:
             matched[n] = k
             free.remove(k)
             prev = self._candidate.get(n)
-            if n in self.dropped or (prev is not None and np.linalg.norm(prev - dets[k]) < 0.02):
-                self.pos[n] = dets[k].copy()
+            if n in self.dropped or (prev is not None and np.linalg.norm(prev[:3] - dets[k][:3]) < 0.02):
+                self.pos[n], self.quat[n] = dets[k][:3].copy(), dets[k][3:].copy()
                 self.dropped.discard(n)
                 self.events.append(f"perception:moved:{n}")
             else:
@@ -338,7 +359,8 @@ class TablePerception:
                     self._thread.start()
                     self.last_measure, self.due = now, False
                     self.n_measures += 1
-        return {n: Estimate(p.copy(), yaw_quat(0.0), True, confidence=1.0, n_points=0) for n, p in self.pos.items()}
+        return {n: Estimate(p.copy(), self.quat.get(n, yaw_quat(0.0)).copy(), True, confidence=1.0, n_points=0)
+                for n, p in self.pos.items()}
 
     def close(self) -> None:
         if self._thread is not None:
