@@ -137,6 +137,8 @@ def run_loop(
         raise ValueError(f"gate must be one of {GATE_RULES}, got {gate!r}")
     seeds = list(range(rollouts))
     robot = robot or task.scene.robot.name
+    if hasattr(improver, "robot"):
+        improver.robot = robot  # the name the agent's own scope label must use (robot:<name>)
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     used: set[str] = set()
     history: list[RoundRecord] = []
