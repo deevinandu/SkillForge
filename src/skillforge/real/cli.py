@@ -117,18 +117,30 @@ def cmd_register(a: argparse.Namespace) -> None:
     from skillforge.sim import make_env
 
     task = _task(a.task)
-    mod, _, cls_name = a.skill_class.partition(":")
-    cls = getattr(importlib.import_module(mod), cls_name)
-    src = source_of(cls)
+    if a.skill_file:  # a skill saved as a file, e.g. a campaign's selected version (<task>/fix_code.py)
+        from skillforge.cli import load_seed_skill
+
+        src = load_seed_skill(a.skill_file)
+        origin = a.skill_file
+    else:
+        mod, _, cls_name = a.skill_class.partition(":")
+        src = source_of(getattr(importlib.import_module(mod), cls_name))
+        origin = a.skill_class
+    if a.version:
+        src = src.model_copy(update={"version": a.version})
+    if a.env:  # e.g. the camera twin: score the version as the lab arm will see the table
+        mod, _, attr = a.env.partition(":")
+        make_env = getattr(importlib.import_module(mod), attr)
     lib = SkillLibrary(a.library)
     if lib.has(task.id, src.version):
         raise SystemExit(f"{task.id}@{src.version} is already in the library at {lib.root}; versions are immutable")
     seeds = _seeds(a.seeds)
-    print(f"evaluating {src.name}@{src.version} on {task.id}, seeds {a.seeds} ({len(seeds)} episodes, sim)...")
+    print(f"evaluating {src.name}@{src.version} on {task.id}, seeds {a.seeds} ({len(seeds)} episodes, "
+          f"{a.env or 'skillforge.sim:make_env'})...")
     report, _ = evaluate_parallel(make_env, src, task, seeds)
     lo, hi = wilson(report.n_success, report.n_rollouts)
     accepted = lo >= a.min_lower
-    note = (f"registered from {a.skill_class}; sim {report.n_success}/{report.n_rollouts}, "
+    note = (f"registered from {origin} on {a.env or 'skillforge.sim:make_env'}; sim {report.n_success}/{report.n_rollouts}, "
             f"Wilson 95% [{lo:.3f}, {hi:.3f}], bar {a.min_lower}")
     lib.add(src, report, accepted, note=note)
     print(note)
@@ -306,6 +318,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("register", help="evaluate a hand-written skill in sim and add it to the library")
     p.add_argument("task", help="task id or path to a TaskSpec json")
     p.add_argument("--skill-class", default="skillforge.skills:PlaceInOrder", help="module:Class")
+    p.add_argument("--skill-file", help="path.py[:Class] instead of --skill-class (e.g. a campaign's fix_code.py)")
+    p.add_argument("--version", help="the library version to store it as (default: the skill's own)")
+    p.add_argument("--env", help="env factory module:attr to evaluate on (default: the plain sim); for the lab "
+                                 "can pyramid use skillforge.real.camera_twin:make_env")
     p.add_argument("--seeds", default="0-199", help="lo-hi, inclusive")
     p.add_argument("--min-lower", type=float, default=0.9, help="accept only if the Wilson 95%% lower bound reaches this")
     p.add_argument("--library", default=str(RUNS / "library"))
