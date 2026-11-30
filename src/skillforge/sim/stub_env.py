@@ -21,7 +21,7 @@ from skillforge.contracts import Action, ObjectState, Observation, StepInfo, Tas
 
 from .disturbances import RELOCATE_CLEARANCE, DisturbanceSchedule, knock_axis, quat_mul, yaw_quat
 from .scatter import draw_scatter, free_spot, rest_height, rest_quat
-from .success import RestandTracker, is_success
+from .success import RestandTracker, SetupTracker, is_success
 
 TABLE_Z = 0.0
 GRASP_RADIUS = 0.02  # metres: EE must be this close to an object's centre to grip it
@@ -60,6 +60,7 @@ class StubEnv:
             self._obj[o.name] = p
         self._start = {k: v.copy() for k, v in self._obj.items()}
         self._restand = RestandTracker(self.task)
+        self._setup = SetupTracker(self.task)
         self._quat = {k: np.array([1.0, 0.0, 0.0, 0.0]) for k in self._obj}
         self._disturb = DisturbanceSchedule(self.task, seed)
         self._sample.update(self._disturb.sample)
@@ -88,8 +89,10 @@ class StubEnv:
         if self._disturb:
             events += self._apply_disturbances(events)
         events += self._restand.update(self._quat)
+        events += self._setup.update(self._obj, self._quat, {self._held} if self._held else set())
         info = StepInfo(
-            success=is_success(self.task, self._obj, self._start, quats=self._quat, restood=self._restand.restood),
+            success=is_success(self.task, self._obj, self._start, quats=self._quat, restood=self._restand.restood,
+                               after_setup=self._setup.after_setup),
             terminated=any(p[2] < TABLE_Z - 0.05 for p in self._obj.values()),
             events=events,
         )

@@ -136,11 +136,16 @@ class CameraTwinEnv:
         self.T, self.pose_source = lab_camera_pose(extrinsics)
         self.frames = PosedSimCamera(self._mujoco(), self.T, depth_noise=depth_noise)
         self._t = 0.0
-        inner = IdenticalCylinderEstimator()
-        inner.reset(task)
+        from .dominoes import DominoEstimator, DominoTablePerception, identical_boxes
+
         bx, by = task.scene.robot.base_pose.pos[:2]
-        self.table = TablePerception(inner, self.frames, CAMERA, sync=True, clock=lambda: self._t,
-                                     base_xy=(bx, by), **(table_kw or {}))
+        if identical_boxes(task):  # dominoes
+            inner, kind = DominoEstimator(), DominoTablePerception
+        else:
+            inner, kind = IdenticalCylinderEstimator(), TablePerception
+        inner.reset(task)
+        self.table = kind(inner, self.frames, CAMERA, sync=True, clock=lambda: self._t,
+                          base_xy=(bx, by), **(table_kw or {}))
 
     def _mujoco(self):
         """The MujocoEnv inside the wrappers (they forward attribute lookups, so unwrap by type)."""

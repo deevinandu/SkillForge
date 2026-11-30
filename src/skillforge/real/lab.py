@@ -195,11 +195,16 @@ def make_lab_env(task: TaskSpec, *, extrinsics: str | Path, port: int = 8765, sp
     thread, so tests with one pass False).
     free_placement: objects go anywhere in the start area (`FreePlacementOperator`); `predict`
     (pinned task -> Prediction) is the per-layout sim prediction, `layout_dir` where layouts are saved."""
+    from .dominoes import DominoEstimator, identical_boxes
+
     if estimator is None:
-        if not identical_cylinders(task):
-            raise ValueError(f"{task.id}: only tasks whose movable objects are identical cylinders are wired "
-                             "for the lab camera so far (IdenticalCylinderEstimator)")
-        estimator = IdenticalCylinderEstimator()
+        if identical_boxes(task):  # dominoes
+            estimator = DominoEstimator()
+        elif identical_cylinders(task):
+            estimator = IdenticalCylinderEstimator()
+        else:
+            raise ValueError(f"{task.id}: only tasks whose movable objects are identical cylinders (cans) or "
+                             "identical boxes (dominoes) are wired for the lab camera so far")
         estimator.reset(task)
     if frames is None:
         # 1280x720: at 640x480 the far row of cans (~1 m away) fit poorly (0.25-0.43 vs 0.72-0.85) and
@@ -227,7 +232,11 @@ def make_lab_env(task: TaskSpec, *, extrinsics: str | Path, port: int = 8765, sp
     from .background import BackgroundEstimator, MeasureOnce, TablePerception
 
     if getattr(estimator, "needs_frames", False):
-        if perception == "table":
+        if perception == "table" and isinstance(estimator, DominoEstimator):
+            from .dominoes import DominoTablePerception
+
+            estimator = DominoTablePerception(estimator, frames, CAMERA)
+        elif perception == "table":
             estimator = TablePerception(estimator, frames, CAMERA)
         elif perception == "once":
             estimator = MeasureOnce(estimator, frames, CAMERA)

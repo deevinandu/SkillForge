@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# SkillForge launcher for the lab can pyramid (franka_stack_can_pyramid_lab).
+# SkillForge launcher for the lab cell: the can pyramid (franka_stack_can_pyramid_lab) by default,
+# or the domino chain with `dominoes` first (franka_setup_domino_chain_lab, ToppleChain 0.4.1):
+#   ./run.sh dominoes dry 0-4     ./run.sh dominoes real 0-0
+# (or set TASK=... SKILL=... yourself)
 #
 #   ./run.sh test            unit tests + lint (no robot)
 #   ./run.sh dry [SEEDS]     full session on the simulated twin (no robot), e.g. ./run.sh dry 0-4
@@ -19,8 +22,15 @@ set -euo pipefail
 
 cd "$(dirname "$(readlink -f "$0")")"
 REPO=$PWD
-TASK=franka_stack_can_pyramid_lab
-SKILL=0.2.0
+TASK=${TASK:-franka_stack_can_pyramid_lab}
+SKILL=${SKILL:-0.2.0}
+PLACEMENT=--free-placement  # the pyramid: cans anywhere in the start area, previewed and predicted
+if [[ ${1:-} == dominoes ]]; then
+    TASK=franka_setup_domino_chain_lab
+    SKILL=0.4.1
+    PLACEMENT=""  # each domino on its start spot (free placement's preview and checks are for cans)
+    shift
+fi
 EXTRINSICS=runs/real/handeye/2026-11-27/T_world_cam.json
 FRANKAPY=$HOME/Documents/frankapy
 CONTROL_PC=iam-sleepy
@@ -76,15 +86,15 @@ real)
     trap 'echo "stopping bridge ($bridge)"; kill -INT $bridge 2>/dev/null; wait $bridge 2>/dev/null || true' EXIT
 
     echo "starting bridge (log: $log) ..."
-    for _ in $(seq 60); do
+    for _ in $(seq 120); do  # the control PC's state service can take ~60 s after `stack`
         grep -q "bridge listening" "$log" && break
         kill -0 "$bridge" 2>/dev/null || { echo "bridge died:" >&2; tail -20 "$log" >&2; exit 1; }
         sleep 1
     done
-    grep -q "bridge listening" "$log" || { echo "bridge not up after 60 s:" >&2; tail -20 "$log" >&2; exit 1; }
+    grep -q "bridge listening" "$log" || { echo "bridge not up after 120 s:" >&2; tail -20 "$log" >&2; exit 1; }
 
     "$PY" -m skillforge.real run "$TASK" --skill "$SKILL" --seeds "${1:-0-0}" \
-        --extrinsics "$EXTRINSICS" --port "$PORT" --free-placement --critic "${CRITIC:-none}"
+        --extrinsics "$EXTRINSICS" --port "$PORT" ${PLACEMENT:+"$PLACEMENT"} --critic "${CRITIC:-none}"
     ;;
 
 learn)

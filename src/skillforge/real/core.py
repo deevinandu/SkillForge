@@ -34,6 +34,7 @@ from skillforge.contracts.specs import success_objects
 from skillforge.perception import Estimate, FrameSource, PerceivedEnv, PoseEstimator
 from skillforge.perception.estimators import quat_yaw, wrap
 from skillforge.sim import is_success
+from skillforge.sim.success import RestandTracker, SetupTracker
 
 from .safety import Safety, SafetyLimits, Watchdog, Workspace
 
@@ -376,6 +377,11 @@ class RealEnv:
         self._start: dict[str, np.ndarray] = {}
         self._measured: dict[str, float] = {}
         self._obs: Observation | None = None
+        # object_toppled with from_region / restood judges a history ("set up, then fell"; "fell,
+        # then stood again"), as the sim envs do, but here on the OBSERVED poses: the estimator's
+        # view, not the truth (on hardware the operator's label is the reference).
+        self._setup = SetupTracker(task)
+        self._restand = RestandTracker(task)
 
     # -- contract ----------------------------------------------------------
 
@@ -384,6 +390,8 @@ class RealEnv:
             self.estimator.reset(self.task)  # `Operator.place` may call `measure()` before the wrapper resets it
         obs = self._env.reset(seed)
         self._start = {n: s.pos.copy() for n, s in obs.objects.items()}
+        self._setup = SetupTracker(self.task)
+        self._restand = RestandTracker(self.task)
         self._measured = {}
         for name, target in self._arm.targets.items():
             if name in obs.objects:
@@ -409,13 +417,33 @@ class RealEnv:
         self._obs = obs
         # every object the success spec names must be seen (a multi-object spec has no `.object`)
         needed = success_objects(self.task.success)
+        seen = all(n in obs.objects for n in needed)
+        pos = {n: s.pos for n, s in obs.objects.items()}
+        quats = {n: s.quat for n, s in obs.objects.items()}
+        events = list(info.events)
+        if seen and (self._setup.leaves or self._restand.leaves):
+            events += self._restand.update(quats)
+            events += self._setup.update(pos, quats, self._touched(obs))
         success = (
             self._arm.stopped is None
             and self._hand_clear(obs)
-            and all(n in obs.objects for n in needed)
-            and is_success(self.task, {n: s.pos for n, s in obs.objects.items()}, self._start)
+            and seen
+            and is_success(self.task, pos, self._start, quats=quats, restood=self._restand.restood,
+                           after_setup=self._setup.after_setup)
         )
-        return obs, StepInfo(success=bool(success), terminated=info.terminated, events=info.events)
+        return obs, StepInfo(success=bool(success), terminated=info.terminated, events=events)
+
+    def _touched(self, obs: Observation) -> set[str]:
+        """Objects the gripper is on, for SetupTracker ("set up" = all standing, none touched): the
+        estimator's held object if it books one (TablePerception), else any object within 4 cm of
+        the tool point while the fingers are closed past 90 % of the full opening."""
+        held = getattr(self.estimator, "held", None)
+        if held is not None:
+            return {held} if isinstance(held, str) else set(held)
+        if float(obs.gripper_width) >= 0.9 * float(self.task.scene.robot.max_gripper_width):
+            return set()
+        ee = np.asarray(obs.ee_pos, dtype=float)
+        return {n for n, s in obs.objects.items() if float(np.linalg.norm(np.asarray(s.pos) - ee)) < 0.04}
 
     def _hand_clear(self, obs: Observation) -> bool:
         """Success counts only once the gripper has let go. Bookkeeping carries a held can with the
