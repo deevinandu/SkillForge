@@ -8,6 +8,7 @@
 #   ./run.sh dry [SEEDS]     full session on the simulated twin (no robot), e.g. ./run.sh dry 0-4
 #   ./run.sh stack           start the control PC (franka_interface + ROS nodes, opens terminals)
 #   ./run.sh real [SEEDS]    REAL ARM: starts the frankapy bridge, runs the trial, stops the bridge
+#                            (CRITIC=rule|claude ./run.sh real ... : the online critic steps in on failures)
 #   ./run.sh camera          grab one RealSense frame with the calibration overlay
 #   ./run.sh learn [SESSION] after a real session (no robot): repair its failures in sim and teach the
 #                            fix (default: the newest session; uses your Claude Code login)
@@ -94,6 +95,7 @@ real)
 
     "$PY" -m skillforge.real run "$TASK" --skill "$SKILL" --seeds "${1:-0-0}" \
         --extrinsics "$EXTRINSICS" --port "$PORT" ${PLACEMENT:+"$PLACEMENT"}
+        --extrinsics "$EXTRINSICS" --port "$PORT" --free-placement --critic "${CRITIC:-none}"
     ;;
 
 learn)
@@ -112,5 +114,6 @@ camera)
 
 *)
     sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n "2,$(($(grep -n '^set -euo' "$0" | cut -d: -f1) - 1))p" "$0" | sed 's/^# \{0,1\}//'
     ;;
 esac
