@@ -94,8 +94,7 @@ real)
     grep -q "bridge listening" "$log" || { echo "bridge not up after 120 s:" >&2; tail -20 "$log" >&2; exit 1; }
 
     "$PY" -m skillforge.real run "$TASK" --skill "$SKILL" --seeds "${1:-0-0}" \
-        --extrinsics "$EXTRINSICS" --port "$PORT" ${PLACEMENT:+"$PLACEMENT"}
-        --extrinsics "$EXTRINSICS" --port "$PORT" --free-placement --critic "${CRITIC:-none}"
+        --extrinsics "$EXTRINSICS" --port "$PORT" ${PLACEMENT:+"$PLACEMENT"} --critic "${CRITIC:-none}"
     ;;
 
 learn)
@@ -113,7 +112,6 @@ camera)
     ;;
 
 *)
-    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
     sed -n "2,$(($(grep -n '^set -euo' "$0" | cut -d: -f1) - 1))p" "$0" | sed 's/^# \{0,1\}//'
     ;;
 esac
