@@ -28,7 +28,7 @@ import hashlib
 import json
 import time
 from collections.abc import Callable, Iterable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Protocol, get_args
@@ -185,6 +185,7 @@ class Trial:
     measured: dict[str, float]
     arrays: str | None
     video: str | None
+    critic: list[dict] = field(default_factory=list)  # the online critic's interventions (real/critic.py)
 
 
 def skill_trace(skill) -> tuple[list[str], list[str]]:
@@ -247,10 +248,12 @@ def _arrays(task: TaskSpec, obs_list, act_list, cmd_list, grip_list) -> dict[str
 
 
 def run_trial(env: RealEnv, skill: Skill, task: TaskSpec, seed: int, labeller: Labeller, out: Path | None = None,
-              video_every: int = 4, judge=None) -> tuple[Episode, Trial]:
+              video_every: int = 4, judge=None, critic=None) -> tuple[Episode, Trial]:
     """`judge`: T6's `VLMJudge` (or anything with `judge(task, images) -> verdict`). Each call is
     billed, so it is off unless one is passed. Its verdict is recorded and never used as the result."""
     t0 = time.perf_counter()
+    if critic is not None:  # real/critic.py Supervisor: watches the steps, steps in on a failure signal
+        env, skill = critic.wrap_env(env), critic.wrap_skill(skill)
     guarded = GuardedSkill(skill, env)
     obs = env.reset(seed)
     guarded.reset(task)
@@ -315,7 +318,7 @@ def run_trial(env: RealEnv, skill: Skill, task: TaskSpec, seed: int, labeller: L
         auto_success=bool(auto), vlm_success=vlm, n_steps=n, stopped=env.stopped, safety_events=env.safety_log,
         targets={k: asdict(v) for k, v in env.targets.items()},
         measured={k: v for k, v in sample.items() if ".placed_" in k or k.endswith(".place_error")},
-        arrays=arrays, video=video,
+        arrays=arrays, video=video, critic=list(critic.log) if critic is not None else [],
     )
     return episode, trial
 
@@ -344,6 +347,7 @@ def run_session(
     *,
     mode: str = "dry_run",  # "dry_run" or "hardware"
     judge=None,
+    critic=None,
     say: Callable[[str], None] = print,
 ) -> tuple[EvalReport, list[Trial]]:
     out = Path(out)
@@ -352,7 +356,7 @@ def run_session(
     with (out / "episodes.jsonl").open("w") as f:
         for seed in seeds:
             try:
-                ep, trial = run_trial(env, skill, task, int(seed), labeller, out, judge=judge)
+                ep, trial = run_trial(env, skill, task, int(seed), labeller, out, judge=judge, critic=critic)
             except PlacementAborted as e:
                 aborted.append(int(seed))
                 say(f"seed {seed}: skipped ({e})")

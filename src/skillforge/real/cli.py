@@ -47,6 +47,17 @@ def cmd_approve(a: argparse.Namespace) -> None:
     print(f"approved {task.id}@{a.version} for hardware by {entry['by']} (code {entry['code_sha'][:12]})")
 
 
+def _critic(a: argparse.Namespace, out: Path, dry: bool = False):
+    """The online critic (real/critic.py) for `run --critic rule|claude`; None when off."""
+    if a.critic == "none":
+        return None
+    from .critic import ClaudeCritic, RuleCritic, Supervisor
+
+    critic = RuleCritic() if a.critic == "rule" else ClaudeCritic(model=a.critic_model, library_dir=REPO / "library")
+    print(f"online critic: {a.critic} ({'blocking: dry run' if dry else 'the arm holds while it decides'})")
+    return Supervisor(critic, frames_dir=out / "critic", blocking=dry)
+
+
 def cmd_run(a: argparse.Namespace) -> None:
     from skillforge.agents.library import SkillLibrary
     from skillforge.contracts import SkillSource
@@ -89,7 +100,8 @@ def cmd_run(a: argparse.Namespace) -> None:
         env = make_lab_env(task, extrinsics=a.extrinsics, port=a.port, speed=a.speed, picture=out / "placement.png",
                            free_placement=a.free_placement, predict=predict, layout_dir=out / "layouts")
         try:
-            run_session(env, load_skill(src), task, _seeds(a.seeds), TerminalLabeller(), out, mode="hardware")
+            run_session(env, load_skill(src), task, _seeds(a.seeds), TerminalLabeller(), out, mode="hardware",
+                        critic=_critic(a, out))
         finally:
             env.close()
         print(f"wrote {out}")
@@ -99,7 +111,8 @@ def cmd_run(a: argparse.Namespace) -> None:
     env = make_twin_env(task, limits=SafetyLimits(ee_speed=a.speed))
     out = Path(a.out) if a.out else RUNS / "real" / f"{datetime.now():%Y%m%d-%H%M%S}-dry-{task.id}"
     try:
-        run_session(env, load_skill(src), task, _seeds(a.seeds), TwinLabeller(), out, mode="dry_run")
+        run_session(env, load_skill(src), task, _seeds(a.seeds), TwinLabeller(), out, mode="dry_run",
+                    critic=_critic(a, out, dry=True))
     finally:
         env.close()
     print(f"wrote {out}")
@@ -311,6 +324,10 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--predict", type=int, default=50,
                            help="with --free-placement: sim runs on each measured layout (0 = skip the prediction)")
             p.add_argument("--out")
+            p.add_argument("--critic", choices=("none", "rule", "claude"), default="none",
+                           help="online critic: on a failure signal the arm holds and the critic picks continue / "
+                                "remeasure / restart / recover / stop (claude uses your Claude Code login)")
+            p.add_argument("--critic-model", default="claude-sonnet-5-5")
             p.add_argument("--no-pin", action="store_true",
                            help="hardware: do not pin the session's failures in sim afterwards")
             p.add_argument("--pin-seeds", type=int, default=20, help="sim seeds per pinned failure")
