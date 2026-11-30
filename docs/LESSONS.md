@@ -57,9 +57,54 @@ carries its numbers in `params` (e.g. `{"upright_accel": 0.00012}`), and the ren
 says which robot they were measured on. Once the contract lands, the same `params` become
 `task.robot.params` entries.
 
+## The campaign (ASPIRE's iterative debugging, `skillforge campaign`)
+
+Read from the paper (Lu et al. 2026, arXiv:2607.00272) and its repo (NVlabs/ASPIRE,
+`.claude/skills/iterative-debugging/`: SKILL.md, subagent-prompt.md, verifier-prompt.md,
+main-agent-prompt.md, skills/*.md). Code: `agents/campaign.py`, `agents/skill_library.py`.
+
+    skillforge campaign tasks.json --improver claude-code      # tasks.json: [{task, seed_skill, robot?, env?, why?}]
+    skillforge library render | lint | list                      # library/ (committed): entries/*.json + topic .md
+
+Per task (worker, ASPIRE Stage 0-1): v00 = the seed skill, scored on all dev seeds; failures grouped
+by mode; each attempt targets the largest mode, is scored on ALL dev seeds, and is kept only with
+more passes than the best so far; 3 attempts per mode, `total` in all; an unfixed mode gets
+`blocked/<mode>.md`. Then the selected version (`fix_code.py`) is measured ONCE on unseen seeds, and
+the worker writes `findings.md` and `skill_report.json` (grades of every library entry it read,
+proposals). The coordinator runs Stage 2 on held-out seeds, acts on the grades (wrong -> retired at
+once; misleading -> a Limits line; useful -> evidence, and transfer if from another task), files the
+proposals, and sends them to a verifier: a FRESH improver that starts from the task's v00 (never the
+proposer's program) with the library plus the candidates, 2 attempts, verified at >= 80% of the
+verify seeds and a paired gain over v00. Per candidate: sound -> promoted (scope decided), defective
+-> refuted, untested -> stays proposed. The library Markdown is re-rendered after every task;
+`curriculum.md` and `progress.md` record the order and the state. After all tasks, the rerun sweep
+reruns low scorers that ran under an older library; a worse rerun marks the entries it newly saw.
+
+**Every fix attempted is on disk**: `<task>/attempts.jsonl` (one record per attempt: mode targeted,
+the change in the worker's words, the diff, each dev seed's outcome and failure, seeds flipped each
+way, paired counts, kept or reverted, cost) and `<task>/code/CHANGELOG.md` (ASPIRE's one line per
+version), with every version's code in `<task>/code/vNN.py`.
+
+What we add to ASPIRE: scope (general vs one robot) and a scope check on other robots; a Transfer
+line per entry and `library/TRANSFER.md` (where each entry was graded useful / misleading beyond its
+source task); the structured attempt log; paired statistics in the verifier; real-arm lessons
+(`real/learn.py`); `INDEX.json` with each entry's lint result.
+
+## In use
+- `skillforge forge` uses the library by default (`--lessons runs/lessons`; `--no-lessons` turns it
+  off) and curates what the run proposed: each proposal is verified by a fresh improver on unseen
+  seeds (`--verify-seeds`, default 1000-1049) and promoted if it reproduces (`--no-curate` skips).
+- Real-trial lessons (`skillforge/real/learn.py`, `python -m skillforge.real learn`,
+  `./run.sh learn`): after a session on the arm, each failed trial is pinned in sim at the measured
+  placement; the reproduced ones are repaired by the improver (told the operator's label and note);
+  a repair is kept only if the ordinary task is not significantly worse (paired), and is added to
+  the library under the ordinary task for a person to approve. Its lesson records the trial it
+  answers (`Provenance.real`) and is scoped to the lab arm (`robot:<robot>_lab`), so improvers for
+  that arm see it and the plain sim robot does not until it is checked there. A failure the twin
+  does not reproduce is recorded as a sim-to-real gap in `<session>/learn.json`, not "fixed".
+
 ## Not done yet
 - The experiment runner (brief item 6) that runs the four conditions and the share-back step.
-- Real-trial lessons: operator labels and notes from `runs/real/*/real.json` as proposals with
-  scope `robot:<lab arm>` (the lab Franka's wrist lag is one).
+- Lessons from failures the twin does not reproduce (they need a twin fix first: sysid, perception).
 - Edits to promoted lessons (ASPIRE's `proposed_edits`): today a repair is a new lesson that
   retires the old one.

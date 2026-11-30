@@ -10,6 +10,7 @@ def test_cli_forge_with_fake_improver(tmp_path, capsys):
     rc = main([
         "forge", TASK, "--seed-skill", "pick_place", "--rounds", "2", "--rollouts", "10",
         "--improver", "fake", "--target", "1.01", "--library", str(tmp_path / "lib"), "--out", str(tmp_path / "forge"),
+        "--no-lessons",
     ])
     assert rc == 0
     out = capsys.readouterr().out
@@ -17,6 +18,7 @@ def test_cli_forge_with_fake_improver(tmp_path, capsys):
     (hist,) = (tmp_path / "forge").glob("*/history.json")
     doc = json.loads(hist.read_text())
     assert doc["meta"]["improver"] == "fake" and len(doc["rounds"]) == 2
+    assert doc["meta"]["lessons"] is None  # --no-lessons
     assert doc["meta"]["gate"] == "paired" and doc["gate"]["alpha"] == 0.1
     assert "paired vs 0.3.0 +" in out and " p=" in out  # the round line shows the paired counts
     assert (tmp_path / "lib" / "stub_pick_cube_to_bin" / "0.3.0" / "skill.py").exists()
@@ -37,3 +39,41 @@ def test_seed_skill_resolution(tmp_path):
     f = tmp_path / "my_skill.py"
     f.write_text("class A:\n    def reset(self, t): pass\n    def act(self, o): pass\n")
     assert load_seed_skill(str(f)).entrypoint == "A"
+
+
+def test_cli_forge_uses_lessons_by_default_and_curates_them(tmp_path, monkeypatch, capsys):
+    """Lessons are on by default, and a lesson the run proposes is verified by a fresh improver on
+    unseen seeds and promoted, so the next run is shown it (no manual `lessons verify/admit`)."""
+    from test_real_learn import PICKY
+
+    import skillforge.cli as cli
+    from skillforge.agents import FakeImprover
+    from skillforge.agents.lessons import LessonProposal, LessonReport, LessonStore
+
+    class Teaching(FakeImprover):
+        def __init__(self):
+            super().__init__([("LIMIT = 0.50", "LIMIT = 0.75")])
+            self.lessons_text, self.directive, self.lesson_report = "", "", None
+
+        def propose(self, task, current, report):
+            out = super().propose(task, current, report)
+            self.lesson_report = LessonReport(proposal=LessonProposal(
+                title="Reach further", trigger="cubes beyond the reach limit are never picked",
+                strategy="raise the reach limit", params={"LIMIT": 0.75}, scope="general"))
+            return out
+
+    monkeypatch.chdir(tmp_path)  # the default --lessons library/entries is relative: keep it in tmp
+    monkeypatch.setattr(cli, "make_improver", lambda kind, args: Teaching())
+    (tmp_path / "picky.py").write_text(PICKY.replace("LIMIT = 0.55", "LIMIT = 0.50"))  # about half the cubes refused
+    rc = main(["forge", TASK, "--seed-skill", str(tmp_path / "picky.py") + ":Picky", "--rounds", "2", "--rollouts", "30",
+               "--improver", "fake", "--target", "1.01", "--library", "lib", "--out", "forge", "--verify-seeds", "1000-1029",
+               "--env", "skillforge.sim:StubEnv"])
+    assert rc == 0
+    out = capsys.readouterr().out
+    store = LessonStore(tmp_path / "library" / "entries")
+    (les,) = store.all()
+    assert f"verifying lesson {les.id}" in out
+    assert les.status == "promoted" and les.verification["verdict"] == "verified"  # curated, not left 'proposed'
+    hist = json.loads(next((tmp_path / "forge").glob("*/history.json")).read_text())
+    assert hist["meta"]["lessons"] == "library/entries" and hist["rounds"][-1]["lesson_proposed"] == les.id
+    assert [x.id for x in store.for_robot("point_gripper")] == [les.id]  # the next run on this robot is shown it

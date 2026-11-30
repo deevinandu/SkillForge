@@ -6,6 +6,10 @@
 #   ./run.sh stack           start the control PC (franka_interface + ROS nodes, opens terminals)
 #   ./run.sh real [SEEDS]    REAL ARM: starts the frankapy bridge, runs the trial, stops the bridge
 #   ./run.sh camera          grab one RealSense frame with the calibration overlay
+#   ./run.sh learn [SESSION] after a real session (no robot): repair its failures in sim and teach the
+#                            fix (default: the newest session; uses your Claude Code login)
+#
+# A real session pins its failed trials in sim when it ends (<session>/pinned/); `learn` repairs them.
 #
 # Real-arm order: robot unlocked and BLUE -> ./run.sh stack -> ./run.sh real.
 # A person must be at the e-stop. Ctrl-C this script BEFORE pressing the e-stop or grey buttons
@@ -82,12 +86,21 @@ real)
         --extrinsics "$EXTRINSICS" --port "$PORT" --free-placement
     ;;
 
+learn)
+    need_venv
+    session=${1:-$(ls -dt runs/real/*-hw-"$TASK" 2>/dev/null | head -1)}
+    [[ -n "$session" && -f "$session/real.json" ]] || { echo "no session with a real.json (give one: ./run.sh learn runs/real/<dir>)" >&2; exit 1; }
+    echo "learning from $session (sim only; the improver runs on your Claude Code login)"
+    # repaired on the camera twin: the lab arm's slow gripper, force stop and the lab's camera perception
+    "$PY" -m skillforge.real learn "$TASK" "$session" --improver claude-code --env skillforge.real.camera_twin:make_env
+    ;;
+
 camera)
     need_venv
     "$PY" -m skillforge.real camera --extrinsics "$EXTRINSICS"
     ;;
 
 *)
-    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
     ;;
 esac

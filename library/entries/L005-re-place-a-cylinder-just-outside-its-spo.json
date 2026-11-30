@@ -1,0 +1,49 @@
+{
+  "id": "L005-re-place-a-cylinder-just-outside-its-spo",
+  "title": "Re-place a cylinder just outside its spot before building on it",
+  "topic": "place",
+  "failure_signature": [
+    "wrong_placement"
+  ],
+  "trigger": "The structure looks finished but one cylinder sits a few mm outside its spot (nudged earlier); once something stands on it, it can no longer be fixed.",
+  "precondition": "",
+  "strategy": "Judge 'in its spot' on the mean of the last 10 observed positions with only 2 mm slack, and require a cylinder that nothing stands on yet to be 1.5 mm INSIDE its spot, else re-place it before placing anything on it. Never pick a cylinder that is holding others up.",
+  "code": "spot_margin, strict_margin = 0.002, 0.0015  # m: slack on a spot; how far inside a free cylinder must be\npos = mean(last_10_positions[obj])\nfilled = all(abs(pos - centre) <= half_extents + spot_margin)\nsettled = filled if carrying_others(obj) else all(abs(pos - centre) <= half_extents - strict_margin)",
+  "params": {
+    "spot_margin": 0.002,
+    "strict_margin": 0.0015
+  },
+  "source": {
+    "robot": "franka_panda",
+    "task_id": "franka_stack_cylinder_pyramid_knocked",
+    "skill": "hand repair (in conversation)",
+    "parent_version": "-",
+    "version": "stack_with_recovery 0.1.0",
+    "gate": null,
+    "success_before": 0.97,
+    "success_after": 0.99,
+    "heldout": null,
+    "real": null,
+    "diff": "seeds 36 and 47 fixed; 50/50 and 49/50 held-out",
+    "created_at": "2026-11-29T23:05:23+00:00"
+  },
+  "agent_scope": {
+    "kind": "general",
+    "robot": null
+  },
+  "agent_reason": "the strategy is about cylinders and the Franka hand; the numbers were measured on franka_panda in sim",
+  "structural_scope": null,
+  "scope": null,
+  "scope_method": "",
+  "scope_checks": [],
+  "status": "proposed",
+  "verification": null,
+  "grades": [],
+  "replaces": null,
+  "limits": [],
+  "shown_to": [],
+  "history": [
+    "backfilled from the hand repairs of 2026-11-25..27 (results/2026-11-25-cylinder-*); awaiting blind verification",
+    "2026-11-29T23:05:23+00:00 proposed from franka_panda/franka_stack_cylinder_pyramid_knocked stack_with_recovery 0.1.0"
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "id": "L001-gentle-speed-ramp-when-carrying-an-uprig",
+  "title": "Gentle speed ramp when carrying an upright cylinder",
+  "topic": "transport",
+  "failure_signature": [
+    "grasp_slip",
+    "object_dropped",
+    "wrong_placement"
+  ],
+  "trigger": "An upright cylinder gripped across its body swings or slides in the fingers during the carry, then is dropped or placed off its spot.",
+  "precondition": "The held object is a cylinder gripped from the side (pads touch it along a line, not a face).",
+  "strategy": "Ramp the carry speed up and down at a small constant acceleration instead of jumping to full speed. A flat pad on a cylinder is a line contact: the cylinder pivots about it under any acceleration, whatever the grip force, so lower acceleration, not more force, is the fix.",
+  "code": "sk = TubeIntoRack()\nsk.carry_accel = 0.00012  # m per step per step (0.048 m/s^2 at 20 Hz)\nsk.release_margin = 0.012  # open only 12 mm wider than the diameter on release",
+  "params": {
+    "carry_accel": 0.00012,
+    "release_margin": 0.012
+  },
+  "source": {
+    "robot": "franka_panda",
+    "task_id": "franka_stack_cylinder_pyramid",
+    "skill": "hand repair (in conversation)",
+    "parent_version": "ramp 0.0003",
+    "version": "place_in_order 0.2.0",
+    "gate": null,
+    "success_before": 0.75,
+    "success_after": 0.99,
+    "heldout": null,
+    "real": null,
+    "diff": "100 seeds: ramp 0.0003 -> 75, 0.0002 -> 96, 0.00012 -> 99 /100",
+    "created_at": "2026-11-29T23:05:23+00:00"
+  },
+  "agent_scope": {
+    "kind": "general",
+    "robot": null
+  },
+  "agent_reason": "the strategy is about cylinders and the Franka hand; the numbers were measured on franka_panda in sim",
+  "structural_scope": null,
+  "scope": null,
+  "scope_method": "",
+  "scope_checks": [],
+  "status": "proposed",
+  "verification": null,
+  "grades": [],
+  "replaces": null,
+  "limits": [],
+  "shown_to": [],
+  "history": [
+    "backfilled from the hand repairs of 2026-11-25..27 (results/2026-11-25-cylinder-*); awaiting blind verification",
+    "2026-11-29T23:05:23+00:00 proposed from franka_panda/franka_stack_cylinder_pyramid place_in_order 0.2.0"
+  ]
+}

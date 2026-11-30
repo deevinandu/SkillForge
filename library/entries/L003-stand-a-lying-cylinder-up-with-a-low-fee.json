@@ -1,0 +1,50 @@
+{
+  "id": "L003-stand-a-lying-cylinder-up-with-a-low-fee",
+  "title": "Stand a lying cylinder up with a low, feedback-loosened gravity swing",
+  "topic": "recover",
+  "failure_signature": [
+    "grasp_slip",
+    "timeout"
+  ],
+  "trigger": "A cylinder lies on its side and must be stood upright; the hand points down and cannot pinch it end-on (the hand body would hit the table).",
+  "precondition": "The open hand fits beside the end you grip (see 'Check the open hand fits').",
+  "strategy": "Grip it from above across its body 1 cm from one end (never closer: half a pad past the end catches the corner and flings it). Lift slowly to only ~10 cm, then loosen the grip a little each step while watching the cylinder; tighten if it slides; grip firmly once it hangs vertical. Lifted low, its bottom hangs ~2.6 cm above the table, so if it slides in the fingers the table catches it standing. Set it down where it was picked; do not carry it hanging (at low friction it slides to its very end and drops at any acceleration).",
+  "code": "end_margin = 0.010   # grip 1 cm from the end\nlift_z = 0.10        # TCP height for the swing\n# each step: grip = max(floor, grip - step) unless it slid >4 mm (then grip += 0.01);\n# vertical (|axis_z| > 0.97) -> grip = firm; done after 15 still steps",
+  "params": {
+    "end_margin": 0.01,
+    "lift_z": 0.1
+  },
+  "source": {
+    "robot": "franka_panda",
+    "task_id": "franka_stack_cylinder_pyramid_knocked",
+    "skill": "hand repair (in conversation)",
+    "parent_version": "wrist turn / fixed force",
+    "version": "upright_cylinder 0.1.0",
+    "gate": null,
+    "success_before": 0.0,
+    "success_after": 0.96,
+    "heldout": null,
+    "real": null,
+    "diff": "stand-up grid 96/96; knocked pyramid 38 -> 48/50 after the low swing",
+    "created_at": "2026-11-29T23:05:23+00:00"
+  },
+  "agent_scope": {
+    "kind": "general",
+    "robot": null
+  },
+  "agent_reason": "the strategy is about cylinders and the Franka hand; the numbers were measured on franka_panda in sim",
+  "structural_scope": null,
+  "scope": null,
+  "scope_method": "",
+  "scope_checks": [],
+  "status": "proposed",
+  "verification": null,
+  "grades": [],
+  "replaces": null,
+  "limits": [],
+  "shown_to": [],
+  "history": [
+    "backfilled from the hand repairs of 2026-11-25..27 (results/2026-11-25-cylinder-*); awaiting blind verification",
+    "2026-11-29T23:05:23+00:00 proposed from franka_panda/franka_stack_cylinder_pyramid_knocked upright_cylinder 0.1.0"
+  ]
+}

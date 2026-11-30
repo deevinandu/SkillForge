@@ -1,0 +1,48 @@
+{
+  "id": "L002-carry-tall-objects-high-enough-to-clear-",
+  "title": "Carry tall objects high enough to clear standing neighbours",
+  "topic": "transport",
+  "failure_signature": [
+    "collision"
+  ],
+  "trigger": "A held tall object (a cylinder held near its top) sweeps into objects already standing while it is carried.",
+  "precondition": "",
+  "strategy": "Set the carry height from the held object's own height: its bottom must clear the tops of standing objects as tall as itself by a margin, so carry at least 2 x half-height + clearance above the table.",
+  "code": "hover = max(default_hover, 2 * resting_half_height(obj) + carry_clearance)  # carry_clearance = 0.04",
+  "params": {
+    "carry_clearance": 0.04
+  },
+  "source": {
+    "robot": "franka_panda",
+    "task_id": "franka_stack_cylinder_pyramid",
+    "skill": "hand repair (in conversation)",
+    "parent_version": "0.1.0",
+    "version": "place_in_order 0.2.0",
+    "gate": null,
+    "success_before": 0.22,
+    "success_after": 0.29,
+    "heldout": null,
+    "real": null,
+    "diff": "100 seeds: 22 -> 29",
+    "created_at": "2026-11-29T23:05:23+00:00"
+  },
+  "agent_scope": {
+    "kind": "general",
+    "robot": null
+  },
+  "agent_reason": "the strategy is about cylinders and the Franka hand; the numbers were measured on franka_panda in sim",
+  "structural_scope": null,
+  "scope": null,
+  "scope_method": "",
+  "scope_checks": [],
+  "status": "proposed",
+  "verification": null,
+  "grades": [],
+  "replaces": null,
+  "limits": [],
+  "shown_to": [],
+  "history": [
+    "backfilled from the hand repairs of 2026-11-25..27 (results/2026-11-25-cylinder-*); awaiting blind verification",
+    "2026-11-29T23:05:23+00:00 proposed from franka_panda/franka_stack_cylinder_pyramid place_in_order 0.2.0"
+  ]
+}

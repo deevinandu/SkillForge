@@ -1,0 +1,49 @@
+{
+  "id": "L004-check-the-open-hand-fits-before-picking-",
+  "title": "Check the open hand fits before picking a lying cylinder",
+  "topic": "grasp",
+  "failure_signature": [
+    "collision"
+  ],
+  "trigger": "Picking a lying cylinder next to standing objects: the hand hits a neighbour on the way down and knocks more over.",
+  "precondition": "",
+  "strategy": "Before descending, test both ends: the open fingers reach 6.6 cm from the tool point, and the hand body is +-10.4 cm wide along the opening direction with its underside only 3.7 cm above the tool point, so at a low grasp it is below the tops of standing 8.4 cm cylinders. Pick the end with room; if neither has room, first move a standing neighbour (one with nothing on top) to a free spot clear of the lying cylinder's hand patch.",
+  "code": "hand_half_width, hand_bottom = 0.104, 0.037  # m: hand body along the opening axis; its underside above the TCP\nfor end in (p + d*axis, p - d*axis):\n    gaps = pick_gaps(tcp(end), closing, axis, radius, obs, others)  # fingers + hand body vs every object\nif min(best_gaps.values()) < 0.005:\n    move(standing_neighbour_without_load, free_spot_clear_of(lying))",
+  "params": {
+    "hand_half_width": 0.104,
+    "hand_bottom": 0.037
+  },
+  "source": {
+    "robot": "franka_panda",
+    "task_id": "franka_stack_cylinder_pyramid_knocked",
+    "skill": "hand repair (in conversation)",
+    "parent_version": "-",
+    "version": "stack_with_recovery 0.1.0",
+    "gate": null,
+    "success_before": 0.76,
+    "success_after": 0.86,
+    "heldout": null,
+    "real": null,
+    "diff": "collisions 19 -> 3 of 50 episodes",
+    "created_at": "2026-11-29T23:05:23+00:00"
+  },
+  "agent_scope": {
+    "kind": "general",
+    "robot": null
+  },
+  "agent_reason": "the strategy is about cylinders and the Franka hand; the numbers were measured on franka_panda in sim",
+  "structural_scope": null,
+  "scope": null,
+  "scope_method": "",
+  "scope_checks": [],
+  "status": "proposed",
+  "verification": null,
+  "grades": [],
+  "replaces": null,
+  "limits": [],
+  "shown_to": [],
+  "history": [
+    "backfilled from the hand repairs of 2026-11-25..27 (results/2026-11-25-cylinder-*); awaiting blind verification",
+    "2026-11-29T23:05:23+00:00 proposed from franka_panda/franka_stack_cylinder_pyramid_knocked stack_with_recovery 0.1.0"
+  ]
+}
