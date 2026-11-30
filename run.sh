@@ -91,7 +91,8 @@ learn)
     session=${1:-$(ls -dt runs/real/*-hw-"$TASK" 2>/dev/null | head -1)}
     [[ -n "$session" && -f "$session/real.json" ]] || { echo "no session with a real.json (give one: ./run.sh learn runs/real/<dir>)" >&2; exit 1; }
     echo "learning from $session (sim only; the improver runs on your Claude Code login)"
-    "$PY" -m skillforge.real learn "$TASK" "$session" --improver claude-code
+    # repaired on the camera twin: the lab arm's slow gripper, force stop and the lab's camera perception
+    "$PY" -m skillforge.real learn "$TASK" "$session" --improver claude-code --env skillforge.real.camera_twin:make_env
     ;;
 
 camera)

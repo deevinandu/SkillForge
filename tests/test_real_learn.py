@@ -176,3 +176,20 @@ def test_cli_learn_and_run_sh_help(stub_task, setup, capsys):
     assert (session / "learn.json").exists()
     help_text = subprocess.run(["bash", "run.sh", "help"], capture_output=True, text=True).stdout
     assert "./run.sh learn [SESSION]" in help_text and "Real-arm order" in help_text
+
+
+def test_register_a_skill_file_scored_on_a_chosen_env(stub_task, tmp_path, capsys):
+    """`skillforge.real register --skill-file ... --env ...`: a campaign's selected version (a file,
+    not an installed module) goes into the library under a chosen version, scored on the env given."""
+    from skillforge.real import cli
+
+    (tmp_path / "picky.py").write_text(PICKY.replace("LIMIT = 0.55", "LIMIT = 0.75"))
+    cli.main(["register", "tasks/stub_pick_cube_to_bin.json", "--skill-file", str(tmp_path / "picky.py") + ":Picky",
+              "--version", "0.2.2", "--env", "skillforge.sim:StubEnv", "--seeds", "0-9", "--min-lower", "0.5",
+              "--library", str(tmp_path / "lib")])
+    out = capsys.readouterr().out
+    assert "on skillforge.sim:StubEnv; sim 10/10" in out and "accepted into" in out
+    lib = SkillLibrary(tmp_path / "lib")
+    src, _ = lib.load(stub_task.id, "0.2.2")
+    assert "LIMIT = 0.75" in src.code and lib.meta(stub_task.id, "0.2.2")["accepted"]
+    assert "--env skillforge.real.camera_twin:make_env" in open("run.sh").read()  # ./run.sh learn repairs on the camera twin
