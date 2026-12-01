@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from skillforge.contracts import EvalReport, FailureCase, SimEnv, SkillSource, TaskSpec
+from skillforge.contracts import Episode, EvalReport, FailureCase, SimEnv, SkillSource, TaskSpec
 from skillforge.eval import wilson
 
 DEFAULT_MAX_MEMORY = 4 * 1024**3
@@ -47,6 +47,7 @@ class SandboxResult:
     report: EvalReport | None = None
     wall_s: float = 0.0
     outcomes: dict[int, bool] | None = None  # eval only: seed -> success, every seed (not a sample)
+    episodes: list | None = None  # eval only: the Episodes, for merging parallel chunks
 
 
 def env_ref(make_env: Callable[[TaskSpec], SimEnv] | str) -> str:
@@ -102,7 +103,8 @@ def _run(req: dict, timeout_s: float) -> SandboxResult:
         res = json.loads(out_path.read_text())
     report = EvalReport.model_validate(res["report"]) if res.get("report") else None
     outcomes = {int(s): bool(ok) for s, ok in res["outcomes"]} if res.get("outcomes") is not None else None
-    return SandboxResult(res["ok"], res["stage"], res.get("error", ""), report, wall, outcomes)
+    eps = [Episode.model_validate(e) for e in res["episodes"]] if res.get("episodes") is not None else None
+    return SandboxResult(res["ok"], res["stage"], res.get("error", ""), report, wall, outcomes, eps)
 
 
 def _kill(proc: subprocess.Popen) -> None:
@@ -144,17 +146,60 @@ def evaluate_source(
     timeout_s: float = 600.0,
     max_failures: int = 20,
     max_memory: int | None = DEFAULT_MAX_MEMORY,
+    workers: int | None = None,
 ) -> SandboxResult:
-    """Run T4's `evaluate` on the skill in a subprocess. `result.report` is always set, and so is
+    """Run T4's `evaluate` on the skill in a subprocess (or several at once, each a full sandbox, on
+    contiguous chunks of the seeds: `workers`, default $SKILLFORGE_SANDBOX_WORKERS, else 1). Episodes
+    are seeded, so the merged report is the one a single process would give. `result.report` is always set, and so is
     `result.outcomes` (seed -> success; all False when the sandbox failed)."""
     seeds = list(seeds)
-    req = _request("eval", task, src, make_env, max_memory, seeds=seeds, max_failures=max_failures)
-    res = _run(req, timeout_s)
+    n = _chunk_count(len(seeds), workers)
+    if n > 1:
+        res = _run_chunks(task, src, make_env, seeds, n, timeout_s, max_failures, max_memory)
+    else:
+        req = _request("eval", task, src, make_env, max_memory, seeds=seeds, max_failures=max_failures)
+        res = _run(req, timeout_s)
     if res.report is None:
         res.report = failure_report(task, src, seeds, f"sandbox {res.stage}: {res.error}")
     if res.outcomes is None or not res.ok:
         res.outcomes = {s: False for s in seeds}
     return res
+
+
+def _chunk_count(n_seeds: int, workers: int | None) -> int:
+    if workers is None:
+        try:
+            workers = int(os.environ.get("SKILLFORGE_SANDBOX_WORKERS", "1"))
+        except ValueError:
+            workers = 1
+    return max(1, min(workers, n_seeds // 2))
+
+
+def _run_chunks(task, src, make_env, seeds, n, timeout_s, max_failures, max_memory) -> SandboxResult:
+    from concurrent.futures import ThreadPoolExecutor
+
+    from skillforge.eval.harness import summarize
+
+    k, r = divmod(len(seeds), n)
+    chunks, i = [], 0
+    for j in range(n):
+        m = k + (1 if j < r else 0)
+        chunks.append(seeds[i:i + m])
+        i += m
+    t0 = time.perf_counter()
+    with ThreadPoolExecutor(n) as ex:
+        parts = list(ex.map(lambda c: _run(_request("eval", task, src, make_env, max_memory, seeds=c,
+                                                    max_failures=max_failures), timeout_s), chunks))
+    wall = time.perf_counter() - t0
+    bad = next((p for p in parts if not p.ok or p.episodes is None), None)
+    if bad is not None:  # same as a single process failing: the caller marks every seed failed
+        bad.report, bad.outcomes, bad.wall_s = None, None, wall
+        return bad
+    eps = [e for p in parts for e in p.episodes]
+    first = parts[0].report
+    report = summarize(task, first.skill, first.skill_version, eps, max_failures)
+    outcomes = {s: ok for p in parts for s, ok in p.outcomes.items()}
+    return SandboxResult(True, "eval", "", report, wall, outcomes, eps)
 
 
 def failure_report(task: TaskSpec, src: SkillSource, seeds: list[int], detail: str) -> EvalReport:

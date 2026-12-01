@@ -77,3 +77,35 @@ def test_cli_forge_uses_lessons_by_default_and_curates_them(tmp_path, monkeypatc
     hist = json.loads(next((tmp_path / "forge").glob("*/history.json")).read_text())
     assert hist["meta"]["lessons"] == "library/entries" and hist["rounds"][-1]["lesson_proposed"] == les.id
     assert [x.id for x in store.for_robot("point_gripper")] == [les.id]  # the next run on this robot is shown it
+
+
+def test_cli_forge_from_scratch_starts_from_the_blank_skill(tmp_path, capsys):
+    from skillforge.cli import SCRATCH_DIRECTIVE
+
+    rc = main([
+        "forge", TASK, "--from-scratch", "--rounds", "1", "--rollouts", "5", "--improver", "null",
+        "--library", str(tmp_path / "lib"), "--out", str(tmp_path / "forge"),
+    ])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "seed scratch@0.0.0" in out and "0/5" in out  # the blank skill holds still: nothing succeeds
+    (hist,) = (tmp_path / "forge").glob("*/history.json")
+    meta = json.loads(hist.read_text())["meta"]
+    assert meta["from_scratch"] is True and meta["seed_skill"] == "blank:Scratch"
+    assert "do not read" in SCRATCH_DIRECTIVE  # ASPIRE: no external baseline code
+
+
+def test_cli_forge_from_scratch_resumes_from_a_given_version(tmp_path, capsys):
+    """An interrupted from-scratch run continues from its best version, still with the scratch directive."""
+    f = tmp_path / "mine.py"
+    f.write_text((Path(__file__).parents[1] / "src/skillforge/skills/blank.py").read_text()
+                 .replace('name = "scratch"', 'name = "mine"'))
+    rc = main([
+        "forge", TASK, "--from-scratch", "--resume-from", f"{f}:Scratch", "--rounds", "1", "--rollouts", "5",
+        "--improver", "null", "--library", str(tmp_path / "lib"), "--out", str(tmp_path / "forge"),
+    ])
+    assert rc == 0
+    assert "seed mine@" in capsys.readouterr().out
+    (hist,) = (tmp_path / "forge").glob("*/history.json")
+    meta = json.loads(hist.read_text())["meta"]
+    assert meta["from_scratch"] is True and meta["seed_skill"] == f"{f}:Scratch"

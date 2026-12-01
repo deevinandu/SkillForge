@@ -1,0 +1,53 @@
+# Dominoes through the lesson library, from scratch (2026-12-01, in progress)
+
+**Simulation only (MuJoCo, Franka Panda).** Agent: Claude Code CLI, model `claude-sonnet-5-5`.
+
+## Task
+`tasks/franka_rebuild_fallen_dominoes_free.json` = `franka_rebuild_fallen_dominoes` with the top
+shelf's `ledge` flag off. Four dominoes start fallen (face down or on a side, any yaw) around the
+table; the robot must stand them up, put them on their spots and topple the row away from itself.
+Success: every domino **fell, was stood upright again (tilt <= 0.15 rad) and then toppled** in the
+lane toward +x (`object_toppled` with `restood: true`). The shelf boards and frame stay in the scene as obstacles;
+nothing in the task file points at standing dominoes up against them, so if a program uses the
+shelf, the agent came up with it. Hand-written `ToppleChain`: 23/30 on the original task (Sumedha,
+before the pad change; 3/3 on seeds 0-2 here), but **0/16 on this task**: its stand-up goes only
+through the ledge (`LedgeStandUp`; plain `StandUp` is off by default), so there is no hand-written
+program for this exact task to compare with or copy.
+
+## Protocol (`scripts/domino_lessons.sh`)
+- From scratch, ASPIRE's v00: the run starts from `blank:Scratch` (holds still) and the agent sees
+  only its own workspace (task.json, CONTEXT.md, REPORT.md, dev_eval). No lessons shown.
+- Up to 5 agent rounds, 50 gate seeds (0-49), paired McNemar gate, target 90%.
+- Each proposed lesson is re-derived blind by a fresh agent on seeds 1000-1029 and promoted only
+  if that works.
+- The run is split across two laptops/accounts: one person runs the first rounds, packs the run
+  (`pack DOM_A`), the other unpacks it and runs the same command, which continues from the best
+  version with the rounds left (`forge --from-scratch --resume-from`). A usage limit pauses the
+  script, and the run continues afterwards from the best version.
+
+## Continue it on another laptop
+```bash
+git clone https://github.com/deevinandu/SkillForge.git && cd SkillForge && git checkout track/domino-lessons
+python3 -m venv .venv && .venv/bin/pip install -e ".[dev,sim]"
+.venv/bin/python -m skillforge.sim.assets
+mkdir -p ~/sf_runs_dom && scripts/domino_lessons.sh unpack /path/to/DOM_A.tgz
+nohup scripts/domino_lessons.sh run DOM_A > dom.out 2>&1 &
+tail -f ~/sf_runs_dom/queue.log          # until "DOM_A done"
+scripts/domino_lessons.sh pack DOM_A     # send back ~/sf_runs_dom/DOM_A.tgz
+```
+Keep the laptop plugged in, lid open, and set to not sleep. `claude -p ok` must answer.
+
+## Results
+### First attempt: the agent gamed the success test (kept, not counted)
+With the original leaves (`restood` false), round 1 of the from-scratch run scored **41/50 (82%,
++41/-0 vs the blank)** with a program that never stands a domino up or topples anything: it picks
+each fallen domino and lays it flat in the lane with its top toward +x, which is all the old test
+checked (tilted, in the lane, facing +x; a domino lying down already has the tilt). Its lesson
+said so outright: *"if restood is false and tilt >= min_tilt is already true at start, standing the
+objects up is not needed"*. That is specification gaming, found by the agent in about seven
+minutes, and the same hole is in `franka_rebuild_fallen_dominoes` (no `restood` there either: the
+hand-written skill just never exploits it). The task file now requires `restood: true`; the
+gamed program scores 0/12 on it. Run kept in `~/sf_runs_dom/DOM_A.spec_gamed_1201` (not committed).
+
+### Second attempt (restood required)
+(filled in when the run is done)

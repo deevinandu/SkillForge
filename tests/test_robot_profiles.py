@@ -84,3 +84,24 @@ def test_a_model_without_the_profile_names_is_refused(env_cls):
     bad = dataclasses.replace(PandaProfile(), hand_body="no_such_hand")
     with pytest.raises(NotImplementedError, match="no_such_hand"):
         env_cls(_task(), profile=bad)
+
+
+def test_locked_panda_is_a_six_dof_arm_with_a_narrow_wrist(env_cls):
+    from skillforge.sim.robots import PandaLockedProfile
+
+    assert isinstance(profile_for("menagerie:franka_emika_panda#locked"), PandaLockedProfile)
+    task = _task("panda_locked_hang_mug")
+    env = env_cls(task)
+    p = env.profile
+    assert p.dof == 6 and "joint3" not in p.arm_joints
+    m = env.model
+    lo, hi = m.jnt_range[m.joint("joint7").id]
+    assert hi - lo == pytest.approx(2 * p.wrist_range) and (lo + hi) / 2 == pytest.approx(p.home[-1])
+    obs = env.reset(0)
+    q3 = m.joint("joint3").qposadr[0]
+    for _ in range(30):  # move the hand: joint 3 must not take part
+        obs, _ = env.step(Action(mode="ee", ee_pos=obs.ee_pos + [0.04, 0.03, -0.04], ee_quat=obs.ee_quat, gripper=0.0))
+    assert abs(env.data.qpos[q3]) < 2e-3
+    # same scene draw on both arms for the same seed: only the robot differs
+    franka = env_cls(_task("franka_hang_mug"))
+    assert franka.reset(3).objects["mug"].pos == pytest.approx(env_cls(task).reset(3).objects["mug"].pos)

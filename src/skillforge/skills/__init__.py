@@ -12,6 +12,7 @@ the clutter and push tasks.
 from .dominoes import ToppleChain
 from .grasp import Grasp, grasp_to_world, plan_grasps, select_grasp
 from .hang_mug import HangMug
+from .hang_mug_naive import HangMugNaive
 from .loader import load_skill
 from .pick_clutter import PickFromClutter
 from .pick_place import PickPlace
@@ -23,4 +24,4 @@ from .recover_stack import StackWithRecovery, UprightCylinder
 from .sort_tubes import SortTubes
 from .tube_rack import TubeIntoRack
 
-__all__ = ["FillRack", "Grasp", "HangMug", "PickFromClutter", "PickPlace", "PickPlaceV01", "PlaceInOrder", "PushToRegion", "SortTubes", "StackWithRecovery", "ToppleChain", "TubeIntoRack", "UprightCylinder", "grasp_to_world", "load_skill", "plan_grasps", "select_grasp"]
+__all__ = ["FillRack", "Grasp", "HangMug", "HangMugNaive", "PickFromClutter", "PickPlace", "PickPlaceV01", "PlaceInOrder", "PushToRegion", "SortTubes", "StackWithRecovery", "ToppleChain", "TubeIntoRack", "UprightCylinder", "grasp_to_world", "load_skill", "plan_grasps", "select_grasp"]

@@ -61,3 +61,19 @@ def test_env_ref_requires_importable_factory():
     assert env_ref(StubEnv) == "skillforge.sim.stub_env:StubEnv"
     with pytest.raises(SandboxError):
         env_ref(lambda task: StubEnv(task))
+
+
+def test_parallel_chunks_give_the_single_process_result(stub_task):
+    """Seeds split over several sandboxes merge into the report and outcomes one sandbox gives."""
+    s = src(PARTIAL)
+    one = evaluate_source(stub_task, s, make_env, range(20), timeout_s=60, workers=1)
+    many = evaluate_source(stub_task, s, make_env, range(20), timeout_s=60, workers=4)
+    assert many.ok and many.stage == "eval" and many.outcomes == one.outcomes
+    a, b = one.report.model_dump(exclude={"created_at"}), many.report.model_dump(exclude={"created_at"})
+    assert a == b
+
+
+def test_parallel_chunk_failure_fails_every_seed(stub_task):
+    res = evaluate_source(stub_task, src(BROKEN), make_env, range(8), workers=4)
+    assert not res.ok and res.report.n_rollouts == 8 and res.report.failure_counts == {"exception": 8}
+    assert res.outcomes == {s: False for s in range(8)}

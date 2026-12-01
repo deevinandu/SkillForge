@@ -93,7 +93,9 @@ def main(req_path: str, out_path: str) -> int:
 
     report, eps = evaluate(make_env, skill, task, req["seeds"], max_failures=int(req.get("max_failures", 20)))
     outcomes = [[int(e.seed), bool(e.success)] for e in eps]  # per seed, for the paired gate
-    write({"ok": True, "stage": "eval", "report": json.loads(report.model_dump_json()), "outcomes": outcomes})
+    episodes = [json.loads(e.model_dump_json()) for e in eps]  # so a parent can merge chunks run in parallel
+    write({"ok": True, "stage": "eval", "report": json.loads(report.model_dump_json()), "outcomes": outcomes,
+           "episodes": episodes})
     return 0
 
 
