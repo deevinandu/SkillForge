@@ -22,18 +22,29 @@ and is shown every lesson verified so far (its lesson library starts as the prev
 | step | task | run | status |
 |---|---|---|---|
 | 1 | `franka_standup_one_domino_free` | ONE_A | done: 37/50, lesson L001 verified |
-| 2 | `franka_rebuild_2_fallen_dominoes_free` | TWO_A | running (Malavika) |
-| 3 | `franka_rebuild_3_fallen_dominoes_free` | THREE_A | queued |
-| 4 | `franka_rebuild_fallen_dominoes_free` | FOUR_A | queued |
+| 2 | `franka_rebuild_2_fallen_dominoes_free` | TWO_A | Malavika: running; pushes `TWO_A.tgz` here when done |
+| 3 | `franka_rebuild_3_fallen_dominoes_free` | THREE_A | teammate A, after `TWO_A.tgz` appears |
+| 4 | `franka_rebuild_fallen_dominoes_free` | FOUR_A | teammate B, after teammate A pushes `THREE_A.tgz` |
 Up to 3 agent rounds per step, stopping at 90%. After each step its archive is pushed here
 (`TWO_A.tgz`, ...). Cross-arm (later): the same steps on `panda_locked_*`, shown the Franka's
 library (`share_all`) vs none.
 
-**To take over from the last pushed step** (e.g. after Malavika's limit runs out):
+It is a relay: each step needs the previous step's library, so the steps run one after another
+on three laptops (each its own Claude account), not at the same time.
+
+**Teammate A (3 dominoes)**, once `git pull` shows `results/2026-12-01-domino-lessons/TWO_A.tgz`:
 ```bash
-git pull
-scripts/domino_lessons.sh unpack results/2026-12-01-domino-lessons/TWO_A.tgz      # the last one pushed
-AGENT_ROUNDS=3 scripts/domino_lessons.sh build THREE_A franka_rebuild_3_fallen_dominoes_free ~/sf_runs_dom/TWO_A/lib scoped
+git pull && scripts/domino_lessons.sh unpack results/2026-12-01-domino-lessons/TWO_A.tgz
+AGENT_ROUNDS=3 nohup scripts/domino_lessons.sh build THREE_A franka_rebuild_3_fallen_dominoes_free ~/sf_runs_dom/TWO_A/lib scoped > dom.out 2>&1 &
+# when ~/sf_runs_dom/queue.log says "THREE_A done":
+scripts/domino_lessons.sh pack THREE_A && cp ~/sf_runs_dom/THREE_A.tgz results/2026-12-01-domino-lessons/
+git add results/2026-12-01-domino-lessons/THREE_A.tgz && git commit -m "Domino curriculum step 3 output" && git push
+```
+**Teammate B (4 dominoes)**, once `THREE_A.tgz` is pushed:
+```bash
+git pull && scripts/domino_lessons.sh unpack results/2026-12-01-domino-lessons/THREE_A.tgz
+AGENT_ROUNDS=3 nohup scripts/domino_lessons.sh build FOUR_A franka_rebuild_fallen_dominoes_free ~/sf_runs_dom/THREE_A/lib scoped > dom.out 2>&1 &
+# when it says "FOUR_A done": pack FOUR_A, copy, commit and push the same way
 ```
 (A step that was cut off half way is continued with `scripts/domino_lessons.sh run NAME` after
 unpacking it, with `TASK=` set to its task.)
