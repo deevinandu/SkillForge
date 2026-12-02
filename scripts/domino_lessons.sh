@@ -21,6 +21,7 @@ set -u
 WT=$(cd "$(dirname "$0")/.." && pwd); R=${OUT:-$HOME/sf_runs_dom}; PY=${PY:-$WT/.venv/bin/python}; CLAUDE=${CLAUDE:-claude}
 M=${MODEL:-claude-sonnet-5-5}; ROUNDS=$(( ${AGENT_ROUNDS:-5} + 1 ))
 [ "$(uname)" = Linux ] && export MUJOCO_GL=${MUJOCO_GL:-egl}; unset PYTHONPATH; cd $WT
+mkdir -p "$R"
 NCPU=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 export SKILLFORGE_SANDBOX_WORKERS=${SKILLFORGE_SANDBOX_WORKERS:-$(( NCPU / 2 > 12 ? 12 : (NCPU / 2 < 1 ? 1 : NCPU / 2) ))}  # evaluations split over this many sandboxes
 log() { echo "$(date '+%F %T') $*" | tee -a $R/queue.log; }
