@@ -49,11 +49,12 @@ Each part takes one archive in and sends one back (`scripts/domino_lessons.sh pa
 | part | who | needs | command (from the repo root) | send back |
 |---|---|---|---|---|
 | 1 | Malavika | - | `TASK=franka_standup_one_domino_free scripts/domino_lessons.sh run ONE_A` | `ONE_A.tgz` |
-| 2 | teammate 2 | `ONE_A.tgz` | `unpack ONE_A.tgz`, then `scripts/domino_lessons.sh build FOUR_A franka_rebuild_fallen_dominoes_free ~/sf_runs_dom/ONE_A/lib scoped` | `FOUR_A.tgz` |
-| 3 | teammate 3 | `ONE_A.tgz` | `unpack ONE_A.tgz`, then `build ONE_C_shareall panda_locked_standup_one_domino_free ~/sf_runs_dom/ONE_A/lib share_all`, then `build ONE_C_none panda_locked_standup_one_domino_free ~/sf_runs_dom/ONE_A/lib none` | `ONE_C_shareall.tgz`, `ONE_C_none.tgz` |
+| 2 | teammate 2 | `ONE_A.tgz` | `scripts/domino_lessons.sh unpack results/2026-12-01-domino-lessons/ONE_A.tgz`, then `scripts/domino_lessons.sh build FOUR_A franka_rebuild_fallen_dominoes_free ~/sf_runs_dom/ONE_A/lib scoped` | `FOUR_A.tgz` |
+| 3 | teammate 3 | `ONE_A.tgz` | `scripts/domino_lessons.sh unpack results/2026-12-01-domino-lessons/ONE_A.tgz`, then `build ONE_C_shareall panda_locked_standup_one_domino_free ~/sf_runs_dom/ONE_A/lib share_all`, then `build ONE_C_none panda_locked_standup_one_domino_free ~/sf_runs_dom/ONE_A/lib none` | `ONE_C_shareall.tgz`, `ONE_C_none.tgz` |
 | 4 | teammate 4 | `FOUR_A.tgz` | `unpack FOUR_A.tgz`, then `build FOUR_C panda_locked_rebuild_fallen_dominoes_free ~/sf_runs_dom/FOUR_A/lib scoped` | `FOUR_C.tgz` |
 
-Parts 2 and 3 can run at the same time once part 1 is done. Run each command with
+Part 1's output is in the repo: `results/2026-12-01-domino-lessons/ONE_A.tgz` (the library, the
+verified lesson L001 and the forge history). Parts 2 and 3 can run at the same time. Run each command with
 `nohup ... > dom.out 2>&1 &` and watch `tail -f ~/sf_runs_dom/queue.log`. If a part stops early
 (laptop asleep, limit), running the same `run NAME` again continues it.
 
