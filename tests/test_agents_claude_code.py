@@ -180,3 +180,11 @@ def _report(task, skill):
     from skillforge.agents.sandbox import evaluate_source
 
     return evaluate_source(task, skill, "skillforge.sim:make_env", range(4)).report
+
+
+def test_instructions_say_which_shell_commands_are_allowed():
+    """A refused `sed -i` once made the agent stop testing for the rest of its session."""
+    from skillforge.agents.claude_code import INSTRUCTIONS
+
+    assert "./dev_eval" in INSTRUCTIONS and "Edit and Write" in INSTRUCTIONS
+    assert "does not mean the shell is gone" in INSTRUCTIONS

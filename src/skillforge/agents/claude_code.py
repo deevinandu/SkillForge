@@ -95,6 +95,10 @@ Files:
 - ./dev_eval [n]: runs skill.py in the simulator sandbox on {n_dev} DEV seeds (up to {max_dev})
   and prints success rate, failure tags and failing seeds. Each run takes a while; use it.
 
+Tools: change files with Edit and Write. The shell runs ./dev_eval (pipes such as `| tail` are
+fine) and read-only commands like cat and grep; anything else (python, sed -i, find /) is refused.
+A refused command does not mean the shell is gone: keep using ./dev_eval to test every change.
+
 Goal: raise the success rate under the task's randomization. Find the cause of the most common
 failures in REPORT.md, change the skill to fix it, and check with ./dev_eval that the dev success
 rate went up and nothing else broke. Keep the class name `{entrypoint}` and set its `version`

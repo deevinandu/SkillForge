@@ -14,6 +14,15 @@ before the pad change; 3/3 on seeds 0-2 here), but **0/16 on this task**: its st
 through the ledge (`LedgeStandUp`; plain `StandUp` is off by default), so there is no hand-written
 program for this exact task to compare with or copy.
 
+## Curriculum (the plan after attempt 2)
+Standing four fallen dominoes up next to the shelves from nothing was too hard for two sessions
+(below), so the library is built ASPIRE-style from an easier task up:
+1. `franka_standup_one_domino_free`: the same scene with ONE fallen domino: stand it up on its
+   spot, then knock it over away from you (same `restood` test, 3000 steps). From scratch.
+2. The four-domino task from scratch, shown step 1's verified lessons.
+3. The locked-joint arm on step 1's task, shown the Franka's lessons (scoped) vs none: cross-arm.
+4. The locked-joint arm on the four-domino task with the library.
+
 ## Protocol (`scripts/domino_lessons.sh`)
 - From scratch, ASPIRE's v00: the run starts from `blank:Scratch` (holds still) and the agent sees
   only its own workspace (task.json, CONTEXT.md, REPORT.md, dev_eval). No lessons shown.
@@ -24,6 +33,28 @@ program for this exact task to compare with or copy.
   (`pack DOM_A`), the other unpacks it and runs the same command, which continues from the best
   version with the rounds left (`forge --from-scratch --resume-from`). A usage limit pauses the
   script, and the run continues afterwards from the best version.
+
+## Who runs what (each on their own laptop and Claude account)
+Setup once (about 10 minutes):
+```bash
+git clone https://github.com/deevinandu/SkillForge.git && cd SkillForge && git checkout track/domino-lessons
+python3 -m venv .venv && .venv/bin/pip install -e ".[dev,sim]"
+.venv/bin/python -m skillforge.sim.assets
+claude -p ok          # must answer (logged in to Claude Code); on a Mac also: brew install coreutils
+```
+Each part takes one archive in and sends one back (`scripts/domino_lessons.sh pack NAME` writes
+`~/sf_runs_dom/NAME.tgz`). Keep the laptop plugged in, lid open, set not to sleep.
+
+| part | who | needs | command (from the repo root) | send back |
+|---|---|---|---|---|
+| 1 | Malavika | - | `TASK=franka_standup_one_domino_free scripts/domino_lessons.sh run ONE_A` | `ONE_A.tgz` |
+| 2 | teammate 2 | `ONE_A.tgz` | `unpack ONE_A.tgz`, then `scripts/domino_lessons.sh build FOUR_A franka_rebuild_fallen_dominoes_free ~/sf_runs_dom/ONE_A/lib scoped` | `FOUR_A.tgz` |
+| 3 | teammate 3 | `ONE_A.tgz` | `unpack ONE_A.tgz`, then `build ONE_C_scoped panda_locked_standup_one_domino_free ~/sf_runs_dom/ONE_A/lib scoped`, then `build ONE_C_none panda_locked_standup_one_domino_free ~/sf_runs_dom/ONE_A/lib none` | `ONE_C_scoped.tgz`, `ONE_C_none.tgz` |
+| 4 | teammate 4 | `FOUR_A.tgz` | `unpack FOUR_A.tgz`, then `build FOUR_C panda_locked_rebuild_fallen_dominoes_free ~/sf_runs_dom/FOUR_A/lib scoped` | `FOUR_C.tgz` |
+
+Parts 2 and 3 can run at the same time once part 1 is done. Run each command with
+`nohup ... > dom.out 2>&1 &` and watch `tail -f ~/sf_runs_dom/queue.log`. If a part stops early
+(laptop asleep, limit), running the same `run NAME` again continues it.
 
 ## Continue it on another laptop
 ```bash
@@ -49,5 +80,29 @@ minutes, and the same hole is in `franka_rebuild_fallen_dominoes` (no `restood` 
 hand-written skill just never exploits it). The task file now requires `restood: true`; the
 gamed program scores 0/12 on it. Run kept in `~/sf_runs_dom/DOM_A.spec_gamed_1201` (not committed).
 
-### Second attempt (restood required)
-(filled in when the run is done)
+### Second attempt (restood required): four dominoes from scratch, 2 rounds
+| round | gate 0-49 | |
+|---|---|---|
+| 0 blank | 0/50 | timeout |
+| 1 | 0/50 | rejected; ik_failure 50 |
+| 2 | 1/50 | rejected (+1/-0, p=0.5); ik_failure 31, collision 18 |
+The agent planned the right thing (pinch each domino, pitch the hand 90 degrees so it hangs
+upright, place it, push the first) but grasps slipped and the sideways hand drove the arm into the
+shelves and frame posts; placement and the push were never reached. No lessons (only accepted
+repairs file one). Run in `~/sf_runs_dom/DOM_A` (not committed). Estimated $2.14 + $4.72 (Pro).
+
+### Step 1: one domino, from scratch (Malavika's laptop, 2026-12-01 19:36-19:46)
+| round | gate 0-49 | |
+|---|---|---|
+| 0 blank | 0/50 | |
+| 1 | **37/50 (74%)** | accepted, +37/-0, p=7e-12; fails ik_failure 8, collision 5 |
+| 2-5 | 37, 37, 33, 34 | rejected (no gain / regressions) |
+Round 1 wrote the whole program: pinch the lying domino from above, carry it while turning the
+hand horizontal so the long axis ends up vertical, set it on the spot, release, back off and sweep
+the closed gripper through its top toward +x. Dev 26/30. Its lesson (`L001 stand a lying thin
+object by carrying it ...`) is being verified blind. The remaining failures are IK failures at
+large domino yaw and the hand hitting `shelf_3` for dominoes on the right side.
+**Rounds 4-5 were handicapped:** the agent's `sed -i` / `python` commands were refused (only
+`./dev_eval` and read-only commands run in its shell), it concluded the shell was gone and
+submitted untested edits. The agent instructions now say what runs and what is refused (later runs
+only). One session also tried `find /` for the repo's source; refused, as intended.

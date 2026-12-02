@@ -14,7 +14,7 @@
 #
 # Waits while the Claude CLI does not answer (usage limit) and continues from the best version
 # afterwards, so nothing is lost. Env: OUT, PY (default .venv/bin/python), CLAUDE, MODEL,
-# AGENT_ROUNDS (default 5), SKILLFORGE_SANDBOX_WORKERS (default half the cores, max 12). Needs `claude -p ok` to answer and the repo's .venv.
+# TASK (default franka_rebuild_fallen_dominoes_free), AGENT_ROUNDS (default 5), SKILLFORGE_SANDBOX_WORKERS (default half the cores, max 12). Needs `claude -p ok` to answer and the repo's .venv.
 set -u
 # version with the rounds it has left, and a lesson whose blind verification died on the limit is verified again.
 set -u
@@ -96,7 +96,7 @@ forge_run() {  # name task policy lessons_src(or -) [continue]: from scratch, re
   $PY -m skillforge.cli lessons --dir $d/lib list 2>&1 | tee -a $R/queue.log
 }
 
-T=franka_rebuild_fallen_dominoes_free
+T=${TASK:-franka_rebuild_fallen_dominoes_free}  # TASK=<tasks/*.json stem> for another task
 case "${1:-} ${2:-}" in
   "run "?*)  # from scratch on the Franka; a second call (or a usage limit) continues from the best version
     d=$R/$2; mkdir -p $R
