@@ -14,15 +14,29 @@ before the pad change; 3/3 on seeds 0-2 here), but **0/16 on this task**: its st
 through the ledge (`LedgeStandUp`; plain `StandUp` is off by default), so there is no hand-written
 program for this exact task to compare with or copy.
 
-## Curriculum (the plan after attempt 2)
+## Curriculum: 1 -> 2 -> 3 -> 4 dominoes
 Standing four fallen dominoes up next to the shelves from nothing was too hard for two sessions
-(below), so the library is built ASPIRE-style from an easier task up:
-1. `franka_standup_one_domino_free`: the same scene with ONE fallen domino: stand it up on its
-   spot, then knock it over away from you (same `restood` test, 3000 steps). From scratch.
-2. The four-domino task from scratch, shown step 1's verified lessons.
-3. The locked-joint arm on step 1's task, shown the Franka's lessons vs none: cross-arm. (L001 is
-   labelled Franka-only, so `scoped` would show the locked arm nothing; part 3 uses `share_all`.)
-4. The locked-joint arm on the four-domino task with the library.
+(below), so the library is built ASPIRE-style from an easier task up. Every step is the same scene
+and the same test (each domino stood up, then the row toppled away from you), with one more domino,
+and is shown every lesson verified so far (its lesson library starts as the previous step's):
+| step | task | run | status |
+|---|---|---|---|
+| 1 | `franka_standup_one_domino_free` | ONE_A | done: 37/50, lesson L001 verified |
+| 2 | `franka_rebuild_2_fallen_dominoes_free` | TWO_A | running (Malavika) |
+| 3 | `franka_rebuild_3_fallen_dominoes_free` | THREE_A | queued |
+| 4 | `franka_rebuild_fallen_dominoes_free` | FOUR_A | queued |
+Up to 3 agent rounds per step, stopping at 90%. After each step its archive is pushed here
+(`TWO_A.tgz`, ...). Cross-arm (later): the same steps on `panda_locked_*`, shown the Franka's
+library (`share_all`) vs none.
+
+**To take over from the last pushed step** (e.g. after Malavika's limit runs out):
+```bash
+git pull
+scripts/domino_lessons.sh unpack results/2026-12-01-domino-lessons/TWO_A.tgz      # the last one pushed
+AGENT_ROUNDS=3 scripts/domino_lessons.sh build THREE_A franka_rebuild_3_fallen_dominoes_free ~/sf_runs_dom/TWO_A/lib scoped
+```
+(A step that was cut off half way is continued with `scripts/domino_lessons.sh run NAME` after
+unpacking it, with `TASK=` set to its task.)
 
 ## Protocol (`scripts/domino_lessons.sh`)
 - From scratch, ASPIRE's v00: the run starts from `blank:Scratch` (holds still) and the agent sees

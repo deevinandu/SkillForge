@@ -10,7 +10,9 @@ from skillforge.contracts import AllOf, ObjectToppled, TaskSpec
 
 TASKS = Path(__file__).resolve().parents[1] / "tasks"
 FREE = ["franka_rebuild_fallen_dominoes_free", "panda_locked_rebuild_fallen_dominoes_free",
-        "franka_standup_one_domino_free", "panda_locked_standup_one_domino_free"]
+        "franka_standup_one_domino_free", "panda_locked_standup_one_domino_free",
+        "franka_rebuild_2_fallen_dominoes_free", "franka_rebuild_3_fallen_dominoes_free",
+        "panda_locked_rebuild_2_fallen_dominoes_free", "panda_locked_rebuild_3_fallen_dominoes_free"]
 
 
 def _leaves(c):
