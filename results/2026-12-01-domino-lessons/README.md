@@ -20,7 +20,8 @@ Standing four fallen dominoes up next to the shelves from nothing was too hard f
 1. `franka_standup_one_domino_free`: the same scene with ONE fallen domino: stand it up on its
    spot, then knock it over away from you (same `restood` test, 3000 steps). From scratch.
 2. The four-domino task from scratch, shown step 1's verified lessons.
-3. The locked-joint arm on step 1's task, shown the Franka's lessons (scoped) vs none: cross-arm.
+3. The locked-joint arm on step 1's task, shown the Franka's lessons vs none: cross-arm. (L001 is
+   labelled Franka-only, so `scoped` would show the locked arm nothing; part 3 uses `share_all`.)
 4. The locked-joint arm on the four-domino task with the library.
 
 ## Protocol (`scripts/domino_lessons.sh`)
@@ -49,7 +50,7 @@ Each part takes one archive in and sends one back (`scripts/domino_lessons.sh pa
 |---|---|---|---|---|
 | 1 | Malavika | - | `TASK=franka_standup_one_domino_free scripts/domino_lessons.sh run ONE_A` | `ONE_A.tgz` |
 | 2 | teammate 2 | `ONE_A.tgz` | `unpack ONE_A.tgz`, then `scripts/domino_lessons.sh build FOUR_A franka_rebuild_fallen_dominoes_free ~/sf_runs_dom/ONE_A/lib scoped` | `FOUR_A.tgz` |
-| 3 | teammate 3 | `ONE_A.tgz` | `unpack ONE_A.tgz`, then `build ONE_C_scoped panda_locked_standup_one_domino_free ~/sf_runs_dom/ONE_A/lib scoped`, then `build ONE_C_none panda_locked_standup_one_domino_free ~/sf_runs_dom/ONE_A/lib none` | `ONE_C_scoped.tgz`, `ONE_C_none.tgz` |
+| 3 | teammate 3 | `ONE_A.tgz` | `unpack ONE_A.tgz`, then `build ONE_C_shareall panda_locked_standup_one_domino_free ~/sf_runs_dom/ONE_A/lib share_all`, then `build ONE_C_none panda_locked_standup_one_domino_free ~/sf_runs_dom/ONE_A/lib none` | `ONE_C_shareall.tgz`, `ONE_C_none.tgz` |
 | 4 | teammate 4 | `FOUR_A.tgz` | `unpack FOUR_A.tgz`, then `build FOUR_C panda_locked_rebuild_fallen_dominoes_free ~/sf_runs_dom/FOUR_A/lib scoped` | `FOUR_C.tgz` |
 
 Parts 2 and 3 can run at the same time once part 1 is done. Run each command with
@@ -97,6 +98,11 @@ repairs file one). Run in `~/sf_runs_dom/DOM_A` (not committed). Estimated $2.14
 | 0 blank | 0/50 | |
 | 1 | **37/50 (74%)** | accepted, +37/-0, p=7e-12; fails ik_failure 8, collision 5 |
 | 2-5 | 37, 37, 33, 34 | rejected (no gain / regressions) |
+**L001 verified:** a fresh agent given only the lesson text and the blank skill reached 22/30 on
+seeds 1000-1029 (0/30 before, p=2e-7); promoted. The agent labelled its scope `robot:franka_panda`
+(Franka only). **Copy unchanged:** the Franka's 0.0.1 run as is on the locked-joint arm scores
+**24/50** (37/50 on the Franka; ik_failure 21 vs 8): the narrow wrist matters for this skill.
+
 Round 1 wrote the whole program: pinch the lying domino from above, carry it while turning the
 hand horizontal so the long axis ends up vertical, set it on the spot, release, back off and sweep
 the closed gripper through its top toward +x. Dev 26/30. Its lesson (`L001 stand a lying thin
