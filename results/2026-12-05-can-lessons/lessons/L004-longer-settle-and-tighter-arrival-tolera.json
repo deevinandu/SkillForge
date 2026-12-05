@@ -1,0 +1,92 @@
+{
+  "id": "L004-longer-settle-and-tighter-arrival-tolera",
+  "title": "Longer settle and tighter arrival tolerance for stacking under action latency",
+  "topic": "place",
+  "failure_signature": [
+    "wrong_placement",
+    "object_dropped",
+    "collision"
+  ],
+  "trigger": "Stacked can released without a slip event but ends outside its region on seeds with action latency 1-2; re-picks of placed cans knock the stack over.",
+  "precondition": "Check that the failing seeds have action latency >= 1 and that events show grasp then release of the top object with no grasp_slip.",
+  "strategy": "Raise PickPlace.settle_steps (hold after gripper commands) from 10 to 40 and lower tol to 3 mm so the arm has stopped before the gripper closes or opens. Disable the verify-and-re-pick loop for stacked objects (place_retries=0, large verify margin), because re-picking a placed can disturbs the pyramid.",
+  "code": "class _RowPick(PickPlace):\n    closing_axis = (0.0, 1.0, 0.0)\n    hover = 0.05\n    settle_steps = 40\n    tol = 0.003\n    verify_margin = 0.2\n    place_retries = 0",
+  "params": {
+    "settle_steps": 40.0,
+    "tol": 0.003,
+    "place_retries": 0.0,
+    "verify_margin": 0.2
+  },
+  "source": {
+    "robot": "franka_panda",
+    "task_id": "franka_stack_can_pyramid_lab",
+    "skill": "skill",
+    "parent_version": "0.1.0",
+    "version": "0.1.1",
+    "gate": {
+      "n": 50,
+      "both": 14,
+      "best_only": 0,
+      "cand_only": 14,
+      "neither": 22,
+      "p_value": 0.00006103515625
+    },
+    "success_before": 0.28,
+    "success_after": 0.56,
+    "heldout": null,
+    "real": null,
+    "diff": "--- skill@0.1.0\n+++ skill@0.1.1\n@@ -12,14 +12,18 @@\n     closing_axis = (0.0, 1.0, 0.0)\n     hover = 0.05\n-    verify_margin = 0.0\n-    place_retries = 3\n+    settle_steps = 40\n+    tol = 0.003\n+    verify_margin = 0.2\n+    place_retries = 0\n \n \n class Scratch:\n     name = \"scratch\"\n-    version = \"0.0.1\"\n+    version = \"0.1.1\"\n \n-    max_step = 0.008\n+    max_step = 0.012\n     mid_clip = 0.005\n+    open_step = 1.0\n+    z_lift = 0.004\n     # (can, bases it rests on)\n     plan = [\n@@ -59,9 +63,11 @@\n             mid = np.mean([obs.objects[b].pos[:2] for b in bases], axis=0)\n             sub.place_obj[:2] = base_xy[:2] + np.clip(mid - base_xy[:2], -self.mid_clip, self.mid_clip)\n+            sub.place_obj[2] = base_xy[2] + self.z_lift\n         a = sub.act(obs)\n-        if bases and a.mode == \"ee\" and a.ee_pos is not None and a.gripper > 0.5:\n+        if bases and a.mode == \"ee\" and a.ee_pos is not None:\n+            cap = self.max_step if a.gripper > 0.5 else self.open_step\n             d = np.asarray(a.ee_pos, dtype=float) - obs.ee_pos\n             n = float(np.linalg.norm(d))\n-            if n > self.max_step:\n-                a.ee_pos = obs.ee_pos + d * (self.max_step / n)\n+            if n > cap:\n+                a.ee_pos = obs.ee_pos + d * (cap / n)\n         return a\n",
+    "created_at": "2026-12-05T05:18:06+00:00"
+  },
+  "agent_scope": {
+    "kind": "robot",
+    "robot": "franka_panda"
+  },
+  "agent_reason": "Measured only on franka_panda with its controller and 1-2 step latency; the needed settle time depends on controller lag.",
+  "structural_scope": "code",
+  "scope": {
+    "kind": "robot",
+    "robot": "franka_panda"
+  },
+  "scope_method": "checking",
+  "scope_checks": [],
+  "status": "promoted",
+  "verification": {
+    "seeds": [
+      1000,
+      1029,
+      30
+    ],
+    "attempts_used": 1,
+    "alpha": 0.1,
+    "base_version": "0.1.0",
+    "base_success_rate": 0.23333333333333334,
+    "attempts": [
+      {
+        "version": "0.1.1",
+        "success_rate": 0.5666666666666667,
+        "paired": {
+          "n": 30,
+          "both": 7,
+          "best_only": 0,
+          "cand_only": 10,
+          "neither": 13,
+          "p_value": 0.0009765625
+        },
+        "passed": true,
+        "error": ""
+      }
+    ],
+    "verdict": "verified"
+  },
+  "grades": [],
+  "replaces": null,
+  "limits": [],
+  "shown_to": [],
+  "history": [
+    "2026-12-05T05:18:06+00:00 proposed from franka_panda/franka_stack_can_pyramid_lab 0.1.1",
+    "2026-12-05T06:07:31+00:00 verified",
+    "2026-12-05T06:07:31+00:00 scope robot:franka_panda by checking",
+    "2026-12-05T06:07:31+00:00 promoted"
+  ]
+}

@@ -1,0 +1,137 @@
+{
+  "id": "L002-cap-per-step-end-effector-motion-while-c",
+  "title": "Cap per-step end-effector motion while carrying",
+  "topic": "transport",
+  "failure_signature": [
+    "grasp_slip",
+    "ik_failure"
+  ],
+  "trigger": "A held object slips out soon after the grasp during lift or carry, at low friction or with action latency, and changing grasp height or monitor thresholds does not help.",
+  "precondition": "Check that the slip happens in lift or transport (events show grasp:X then grasp_slip) and that the same seeds still fail after loosening the hold monitor.",
+  "strategy": "Wrap the skill's act(): when the commanded gripper is closed (> 0.5), replace the EE target with a point at most max_step metres from the current EE position along the same direction. This turns the controller's large target jumps into gentle motion with small accelerations, so friction can hold the object.",
+  "code": "a = super().act(obs)\nif a.mode == 'ee' and a.ee_pos is not None and a.gripper > 0.5 and self.top:\n    d = np.asarray(a.ee_pos, dtype=float) - obs.ee_pos\n    n = float(np.linalg.norm(d))\n    if n > self.max_step:\n        a.ee_pos = obs.ee_pos + d * (self.max_step / n)\nreturn a",
+  "params": {
+    "max_step": 0.012
+  },
+  "source": {
+    "robot": "franka_panda",
+    "task_id": "franka_stack_can_pyramid3_lab",
+    "skill": "scratch",
+    "parent_version": "0.0.1",
+    "version": "0.0.2",
+    "gate": {
+      "n": 50,
+      "both": 31,
+      "best_only": 0,
+      "cand_only": 19,
+      "neither": 0,
+      "p_value": 1.9073486328125e-6
+    },
+    "success_before": 0.62,
+    "success_after": 1.0,
+    "heldout": null,
+    "real": null,
+    "diff": "--- scratch@0.0.1\n+++ scratch@0.0.2\n@@ -12,4 +12,5 @@\n     closing_axis = (0.0, 1.0, 0.0)  # row runs along x; keep fingers off the neighbours\n     drop_height = 0.008\n+    max_step = 0.012  # m per control step while carrying: gentle accelerations\n     hover = 0.05\n     verify_margin = 0.0\n@@ -18,4 +19,5 @@\n     def reset(self, task: TaskSpec) -> None:\n         super().reset(task)\n+        self.ctx.monitor = type(self.ctx.monitor)(window=8, dev_tol=0.07, dev_hard=0.12)\n         self.top = bool(self.place_obj[2] > 0.08)\n         self.base_xy = self.place_obj[:2].copy()\n@@ -23,4 +25,10 @@\n         if self.top:\n             self.place_obj = self.place_obj + [0.0, 0.0, self.drop_height]\n+\n+    def _plan(self, obs, c):\n+        r = super()._plan(obs, c)\n+        if r is None and \"grasp\" in c.bb:\n+            c.bb[\"grasp\"] = np.asarray(c.bb[\"grasp\"], dtype=float) + [0.0, 0.0, 0.0]\n+        return r\n \n     def act(self, obs: Observation) -> Action:\n@@ -31,10 +39,16 @@\n             # sit the top can midway between the two placed cans (within the goal tolerance)\n             self.place_obj[:2] = self.base_xy + np.clip(m - self.base_xy, -0.005, 0.005)\n-        return super().act(obs)\n+        a = super().act(obs)\n+        if a.mode == \"ee\" and a.ee_pos is not None and a.gripper > 0.5 and self.top:\n+            d = np.asarray(a.ee_pos, dtype=float) - obs.ee_pos\n+            n = float(np.linalg.norm(d))\n+            if n > self.max_step:\n+                a.ee_pos = obs.ee_pos + d * (self.max_step / n)\n+        return a\n \n \n class Scratch:\n     name = \"scratch\"\n-    version = \"0.0.1\"\n+    version = \"0.0.2\"\n \n     def reset(self, task: TaskSpec) -> None:\n",
+    "created_at": "2026-12-05T04:31:12+00:00"
+  },
+  "agent_scope": {
+    "kind": "general",
+    "robot": null
+  },
+  "agent_reason": "It limits commanded motion by distance per control step and depends only on the observed EE pose. It would help any arm whose controller accelerates hard toward a distant target, though the best step size depends on controller gains.",
+  "structural_scope": "code",
+  "scope": {
+    "kind": "robot",
+    "robot": "franka_panda"
+  },
+  "scope_method": "checking",
+  "scope_checks": [],
+  "status": "promoted",
+  "verification": {
+    "seeds": [
+      1000,
+      1029,
+      30
+    ],
+    "attempts_used": 1,
+    "alpha": 0.1,
+    "base_version": "0.0.1",
+    "base_success_rate": 0.5666666666666667,
+    "attempts": [
+      {
+        "version": "0.0.2",
+        "success_rate": 1.0,
+        "paired": {
+          "n": 30,
+          "both": 17,
+          "best_only": 0,
+          "cand_only": 13,
+          "neither": 0,
+          "p_value": 0.0001220703125
+        },
+        "passed": true,
+        "error": ""
+      }
+    ],
+    "verdict": "verified"
+  },
+  "grades": [
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_stack_can_pyramid_lab",
+      "verdict": "useful",
+      "evidence": "The cap on the upper three cans gave 87% at 0.012 m (the lesson value) and 97% (29/30) at 0.008 m. The lesson's 0.012 was not enough here: the failures were top-can wrong_placement/grasp_slip.",
+      "library_sha": "bf3bb5064c0b",
+      "at": "2026-12-05T04:33:56+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_stack_can_pyramid_lab",
+      "verdict": "not-applicable",
+      "evidence": "Cap already in skill; changing it 0.008 -> 0.012 left dev at 40-43% with the same failing seeds, and 0.004 dropped dev to 0% (too slow, timeouts).",
+      "library_sha": "84526e392ab7",
+      "at": "2026-12-05T05:18:06+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_stack_can_pyramid_lab",
+      "verdict": "not-applicable",
+      "evidence": "Already in 0.1.1 (0.012 m). Tightening to 0.008 gave 20/30 vs 22/30 and 0.004 collapsed to about 0 to 30%; the remaining failures are post-release, not carry slips.",
+      "library_sha": "84526e392ab7",
+      "at": "2026-12-05T05:34:32+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_stack_can_pyramid_lab",
+      "verdict": "useful",
+      "evidence": "Extending the closed-gripper cap to all six cans took dev 22/30 -> 28/30 and 54/60 on 60 seeds.",
+      "library_sha": "84526e392ab7",
+      "at": "2026-12-05T05:44:21+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_stack_can_pyramid_lab",
+      "verdict": "useful",
+      "evidence": "Cap 0.012 on all cans gives 93% on dev; already in 0.1.3. 0.014 gave 83% (25/30).",
+      "library_sha": "84526e392ab7",
+      "at": "2026-12-05T05:49:42+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_stack_can_pyramid_lab",
+      "verdict": "useful",
+      "evidence": "0.012 m cap is the base of this skill; dev 93% at 0.012 vs 87% at 0.008 and 83% at 0.014 globally.",
+      "library_sha": "84526e392ab7",
+      "at": "2026-12-05T05:53:50+00:00"
+    }
+  ],
+  "replaces": null,
+  "limits": [],
+  "shown_to": [],
+  "history": [
+    "2026-12-05T04:31:12+00:00 proposed from franka_panda/franka_stack_can_pyramid3_lab 0.0.2",
+    "2026-12-05T04:31:45+00:00 verified",
+    "2026-12-05T04:31:45+00:00 scope robot:franka_panda by checking",
+    "2026-12-05T04:31:45+00:00 promoted"
+  ]
+}

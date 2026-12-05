@@ -1,0 +1,141 @@
+{
+  "id": "L001-compose-single-object-pickplace-per-obje",
+  "title": "Compose single-object PickPlace per object, with a low carry and strict verification for stacking",
+  "topic": "place",
+  "failure_signature": [
+    "timeout",
+    "wrong_placement",
+    "grasp_slip"
+  ],
+  "trigger": "Multi-object task (all_of object_in_region conditions) where the final object sits on top of earlier ones, and the final object is dropped, slips or is accepted as placed when it is not.",
+  "precondition": "Check that task.success has a list of conditions, each an ObjectInRegion.",
+  "strategy": "Run the library PickPlace once per condition, in order. Close the fingers across the row axis. Carry the stacked object at a low hover (0.05 m rather than 0.10 m). Aim the top object at the observed midpoint of the two base objects, clipped to a few mm of the goal. Verify with margin 0 and allow several re-pick retries, so an object that fell is picked again instead of being accepted.",
+  "code": "class _RowPick(PickPlace):\n    closing_axis = (0.0, 1.0, 0.0)\n    hover = 0.05\n    verify_margin = 0.0\n    place_retries = 3\n# in act(), for the top can:\nmid = 0.5*(obs.objects['cyl_1'].pos[:2] + obs.objects['cyl_2'].pos[:2])\nself.place_obj[:2] = self.base_xy + np.clip(mid - self.base_xy, -0.005, 0.005)",
+  "params": {
+    "hover": 0.05,
+    "verify_margin": 0.0,
+    "place_retries": 3.0,
+    "mid_clip": 0.005
+  },
+  "source": {
+    "robot": "franka_panda",
+    "task_id": "franka_stack_can_pyramid3_lab",
+    "skill": "scratch",
+    "parent_version": "0.0.0",
+    "version": "0.0.1",
+    "gate": {
+      "n": 50,
+      "both": 0,
+      "best_only": 0,
+      "cand_only": 31,
+      "neither": 19,
+      "p_value": 4.656612873077393e-10
+    },
+    "success_before": 0.0,
+    "success_after": 0.62,
+    "heldout": null,
+    "real": null,
+    "diff": "--- scratch@0.0.0\n+++ scratch@0.0.1\n@@ -1,25 +1,53 @@\n-\"\"\"A blank seed for from-scratch runs: there is no program yet.\n-\n-`skillforge forge --from-scratch` starts the repair loop from this, as ASPIRE's actor starts a task\n-by writing its first program (`v00`) from the task and the allowed API, not from a human-written\n-skill. It holds the arm still, so round 0 scores 0 and records the baseline.\n-\n-THIS IS A PLACEHOLDER. Replace the body of `Scratch` with a complete program for the task in\n-task.json: read the TaskSpec in `reset`, act on observations in `act`. Keep the class name.\n-\"\"\"\n+\"\"\"Pyramid of three cans: run the library PickPlace once per can, fingers closing across the row.\"\"\"\n \n from __future__ import annotations\n \n-from skillforge.contracts import Action, Observation, TaskSpec\n+import numpy as np\n+\n+from skillforge.contracts import Action, ObjectInRegion, Observation, TaskSpec\n+from skillforge.skills.pick_place import PickPlace\n+\n+\n+class _RowPick(PickPlace):\n+    closing_axis = (0.0, 1.0, 0.0)  # row runs along x; keep fingers off the neighbours\n+    drop_height = 0.008\n+    hover = 0.05\n+    verify_margin = 0.0\n+    place_retries = 3  # release the top can slightly above its seat instead of pressing it in\n+\n+    def reset(self, task: TaskSpec) -> None:\n+        super().reset(task)\n+        self.top = bool(self.place_obj[2] > 0.08)\n+        self.base_xy = self.place_obj[:2].copy()\n+        self.row_samples: list[np.ndarray] = []\n+        if self.top:\n+            self.place_obj = self.place_obj + [0.0, 0.0, self.drop_height]\n+\n+    def act(self, obs: Observation) -> Action:\n+        if self.top and \"cyl_1\" in obs.objects and \"cyl_2\" in obs.objects:\n+            mid = 0.5 * (np.asarray(obs.objects[\"cyl_1\"].pos[:2]) + np.asarray(obs.objects[\"cyl_2\"].pos[:2]))\n+            self.row_samples = (self.row_samples + [mid])[-30:]\n+            m = np.mean(self.row_samples, axis=0)\n+            # sit the top can midway between the two placed cans (within the goal tolerance)\n+            self.place_obj[:2] = self.base_xy + np.clip(m - self.base_xy, -0.005, 0.005)\n+        return super().act(obs)\n \n \n class Scratch:\n     name = \"scratch\"\n-    version = \"0.0.0\"\n+    version = \"0.0.1\"\n \n     def reset(self, task: TaskSpec) -> None:\n         self.task = task\n-        self.log: list[str] = [\"blank seed: no program yet\"]\n+        conds = getattr(task.success, \"conditions\", None) or [task.success]\n+        self.subs = []\n+        for c in conds:\n+            sub = _RowPick()\n+            sub.reset(task.model_copy(update={\"success\": ObjectInRegion(object=c.object, region=c.region)}))\n+            self.subs.append(sub)\n+        self.i = 0\n \n     def act(self, obs: Observation) -> Action:\n-        return Action(mode=\"ee\", ee_pos=obs.ee_pos.copy(), ee_quat=obs.ee_quat.copy(), gripper=0.0)\n+        while self.i < len(self.subs) - 1 and not self.subs[self.i].runner.status.running:\n+            self.i += 1\n+        return self.subs[self.i].act(obs)\n",
+    "created_at": "2026-12-05T04:29:28+00:00"
+  },
+  "agent_scope": {
+    "kind": "general",
+    "robot": null
+  },
+  "agent_reason": "Sequencing, observation-based aim and strict verification do not depend on the arm. The 0.05 m hover was tuned on the Franka's reach, so a different arm may need a different value.",
+  "structural_scope": "code",
+  "scope": {
+    "kind": "robot",
+    "robot": "franka_panda"
+  },
+  "scope_method": "checking",
+  "scope_checks": [],
+  "status": "promoted",
+  "verification": {
+    "seeds": [
+      1000,
+      1029,
+      30
+    ],
+    "attempts_used": 1,
+    "alpha": 0.1,
+    "base_version": "0.0.0",
+    "base_success_rate": 0.0,
+    "attempts": [
+      {
+        "version": "0.0.1",
+        "success_rate": 0.7,
+        "paired": {
+          "n": 30,
+          "both": 0,
+          "best_only": 0,
+          "cand_only": 21,
+          "neither": 9,
+          "p_value": 4.76837158203125e-7
+        },
+        "passed": true,
+        "error": ""
+      }
+    ],
+    "verdict": "verified"
+  },
+  "grades": [
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_stack_can_pyramid_lab",
+      "verdict": "useful",
+      "evidence": "Composing one PickPlace per can with y-axis closing, hover 0.05, margin 0, 3 retries and midpoint aiming took dev from 0% to 87% (26/30) on the six-can pyramid.",
+      "library_sha": "bf3bb5064c0b",
+      "at": "2026-12-05T04:33:56+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_stack_can_pyramid_lab",
+      "verdict": "misleading",
+      "evidence": "Its verify margin 0 with 3 re-picks hurt here: re-picking placed upper cans caused drops/collisions (33%); retries=0 gave 40%, and retries=1 with 12 mm margin gave 53% vs 73% without.",
+      "library_sha": "84526e392ab7",
+      "at": "2026-12-05T05:18:06+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_stack_can_pyramid_lab",
+      "verdict": "misleading",
+      "evidence": "Re-pick retries on cyl_6 (place_retries=2, margin 0.01) left 8/30 failures, and the log showed grasp_miss on the re-pick. For the lower cans, 0.1.1 found re-picks knocked the pyramid over.",
+      "library_sha": "84526e392ab7",
+      "at": "2026-12-05T05:34:32+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_stack_can_pyramid_lab",
+      "verdict": "useful",
+      "evidence": "Per-can PickPlace with y-closing fingers and midpoint aim is the base of the skill (73% before my change); but its verify margin 0 with 3 re-picks was misleading here: 0.1.1 found re-picks knock the pyramid over.",
+      "library_sha": "84526e392ab7",
+      "at": "2026-12-05T05:44:21+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_stack_can_pyramid_lab",
+      "verdict": "misleading",
+      "evidence": "Re-pick retries (place_retries=3) were reported to knock the pyramid over in earlier runs here; this skill keeps place_retries=0 and scores 93% on dev.",
+      "library_sha": "84526e392ab7",
+      "at": "2026-12-05T05:49:42+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_stack_can_pyramid_lab",
+      "verdict": "useful",
+      "evidence": "Structure already in skill.py; retries must stay off (0.1.1 notes), so the retry part is misleading here.",
+      "library_sha": "84526e392ab7",
+      "at": "2026-12-05T05:53:50+00:00"
+    }
+  ],
+  "replaces": null,
+  "limits": [],
+  "shown_to": [],
+  "history": [
+    "2026-12-05T04:29:28+00:00 proposed from franka_panda/franka_stack_can_pyramid3_lab 0.0.1",
+    "2026-12-05T04:32:04+00:00 verified",
+    "2026-12-05T04:32:04+00:00 scope robot:franka_panda by checking",
+    "2026-12-05T04:32:04+00:00 promoted"
+  ]
+}

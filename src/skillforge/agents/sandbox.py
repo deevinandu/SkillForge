@@ -31,7 +31,9 @@ from pathlib import Path
 from skillforge.contracts import Episode, EvalReport, FailureCase, SimEnv, SkillSource, TaskSpec
 from skillforge.eval import wilson
 
-DEFAULT_MAX_MEMORY = 4 * 1024**3
+# address-space cap per sandbox. Camera envs (EGL / llvmpipe rendering) need more than 4 GB of
+# address space: set SKILLFORGE_SANDBOX_MAX_MEMORY_GB (e.g. 12) for those.
+DEFAULT_MAX_MEMORY = int(float(os.environ.get("SKILLFORGE_SANDBOX_MAX_MEMORY_GB", "4")) * 1024**3)
 _PASS_ENV = ("PATH", "LANG", "LC_ALL", "MUJOCO_GL", "PYOPENGL_PLATFORM", "SYSTEMROOT", "TMPDIR")
 
 

@@ -1,0 +1,98 @@
+{
+  "id": "L006-slow-lift-off-cap-for-the-top-can-only",
+  "title": "Slow lift-off cap for the top can only",
+  "topic": "transport",
+  "failure_signature": [
+    "grasp_slip"
+  ],
+  "trigger": "Top can slips right after grasp at action latency 1 and high actuator gain, while a global tighter cap hurts.",
+  "precondition": "Events show grasp_slip then grasp_miss on the top object; a global cap change of +/-0.004 m made dev worse.",
+  "strategy": "Keep the 0.012 m closed-gripper step cap globally. For the top can only, use a lower cap (0.006 m) while the end effector is within 3 cm above the height where the gripper first closed, then return to 0.012 m.",
+  "code": "if a.gripper > 0.5:\n    if self.grasp_z is None: self.grasp_z = float(obs.ee_pos[2])\n    if name == 'cyl_6' and obs.ee_pos[2] < self.grasp_z + 0.03: cap = 0.006\nelse:\n    self.grasp_z = None",
+  "params": {
+    "lift_step": 0.006,
+    "lift_zone": 0.03,
+    "max_step": 0.012
+  },
+  "source": {
+    "robot": "franka_panda",
+    "task_id": "franka_stack_can_pyramid_lab",
+    "skill": "skill",
+    "parent_version": "0.1.3",
+    "version": "0.1.5",
+    "gate": {
+      "n": 50,
+      "both": 39,
+      "best_only": 0,
+      "cand_only": 5,
+      "neither": 6,
+      "p_value": 0.03125
+    },
+    "success_before": 0.78,
+    "success_after": 0.88,
+    "heldout": null,
+    "real": null,
+    "diff": "--- skill@0.1.3\n+++ skill@0.1.5\n@@ -20,5 +20,7 @@\n class Scratch:\n     name = \"scratch\"\n-    version = \"0.1.2\"\n+    version = \"0.1.4\"\n+    lift_step = 0.006\n+    lift_zone = 0.03\n \n     max_step = 0.012\n@@ -49,4 +51,5 @@\n         self.i = 0\n         self.last = None\n+        self.grasp_z = None\n \n     def act(self, obs: Observation) -> Action:\n@@ -67,4 +70,11 @@\n         if a.mode == \"ee\" and a.ee_pos is not None:\n             cap = self.max_step if a.gripper > 0.5 else self.open_step\n+            if a.gripper > 0.5:\n+                if self.grasp_z is None:\n+                    self.grasp_z = float(obs.ee_pos[2])\n+                if name == \"cyl_6\" and obs.ee_pos[2] < self.grasp_z + self.lift_zone:\n+                    cap = self.lift_step\n+            else:\n+                self.grasp_z = None\n             d = np.asarray(a.ee_pos, dtype=float) - obs.ee_pos\n             n = float(np.linalg.norm(d))\n",
+    "created_at": "2026-12-05T05:53:50+00:00"
+  },
+  "agent_scope": {
+    "kind": "robot",
+    "robot": "franka_panda"
+  },
+  "agent_reason": "Depends on this arm's controller response (gain, latency) and gripper friction.",
+  "structural_scope": "code",
+  "scope": null,
+  "scope_method": "",
+  "scope_checks": [],
+  "status": "refuted",
+  "verification": {
+    "seeds": [
+      1000,
+      1029,
+      30
+    ],
+    "attempts_used": 2,
+    "alpha": 0.1,
+    "base_version": "0.1.3",
+    "base_success_rate": 0.8666666666666667,
+    "attempts": [
+      {
+        "version": "0.1.4",
+        "success_rate": 0.9666666666666667,
+        "paired": {
+          "n": 30,
+          "both": 26,
+          "best_only": 0,
+          "cand_only": 3,
+          "neither": 1,
+          "p_value": 0.125
+        },
+        "passed": false,
+        "error": ""
+      },
+      {
+        "version": "0.1.4",
+        "success_rate": 0.9666666666666667,
+        "paired": {
+          "n": 30,
+          "both": 26,
+          "best_only": 0,
+          "cand_only": 3,
+          "neither": 1,
+          "p_value": 0.125
+        },
+        "passed": false,
+        "error": ""
+      }
+    ],
+    "verdict": "refuted"
+  },
+  "grades": [],
+  "replaces": null,
+  "limits": [],
+  "shown_to": [],
+  "history": [
+    "2026-12-05T05:53:50+00:00 proposed from franka_panda/franka_stack_can_pyramid_lab 0.1.5",
+    "2026-12-05T06:03:35+00:00 refuted"
+  ]
+}
