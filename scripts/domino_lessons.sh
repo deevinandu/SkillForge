@@ -14,7 +14,7 @@
 #
 # Waits while the Claude CLI does not answer (usage limit) and continues from the best version
 # afterwards, so nothing is lost. Env: OUT, PY (default .venv/bin/python), CLAUDE, MODEL,
-# TASK (default franka_rebuild_fallen_dominoes_free), AGENT_ROUNDS (default 5), SKILLFORGE_SANDBOX_WORKERS (default half the cores, max 12). Needs `claude -p ok` to answer and the repo's .venv.
+# TASK (default franka_rebuild_fallen_dominoes_free), FORGE_ENV (env factory module:attr, e.g. the lab twin), AGENT_ROUNDS (default 5), SKILLFORGE_SANDBOX_WORKERS (default half the cores, max 12). Needs `claude -p ok` to answer and the repo's .venv.
 set -u
 # version with the rounds it has left, and a lesson whose blind verification died on the limit is verified again.
 set -u
@@ -62,7 +62,7 @@ for les in LessonStore(sys.argv[1]).all():
 PYEOF
   ); do
     wait_for_claude; log "verify again $id ($1)"
-    $PY -m skillforge.cli lessons --dir $1/lib verify $id --improver claude-code --model $M --task tasks/$2.json \
+    $PY -m skillforge.cli lessons --dir $1/lib verify $id --improver claude-code --model $M --task tasks/$2.json ${FORGE_ENV:+--env $FORGE_ENV} \
       --library $1/library --out $1/verify_$id 2>&1 | tail -1 | tee -a $R/queue.log
     $PY -m skillforge.cli lessons --dir $1/lib admit $id --method checking 2>&1 | tail -1 | tee -a $R/queue.log
   done
@@ -85,7 +85,7 @@ forge_run() {  # name task policy lessons_src(or -) [continue]: from scratch, re
     local left=$((ROUNDS-1-used)) resume=""
     [ "$ref" != - ] && [ "$used" -gt 0 -o "$lim" -gt 0 ] && resume="--resume-from $ref"
     log "start $name part $k (task $task, lessons shown: $pol, $left agent rounds left) $resume"
-    $PY -m skillforge.cli forge tasks/$task.json --from-scratch $resume --improver claude-code --model $M \
+    $PY -m skillforge.cli forge tasks/$task.json ${FORGE_ENV:+--env $FORGE_ENV} --from-scratch $resume --improver claude-code --model $M \
       --rounds $((left+1)) --rollouts 50 --target 0.9 --timeout 2400 --dev-seeds 30 \
       --lessons $d/lib --lesson-policy $pol --verify-seeds 1000-1029 --library $d/library --out $d/forge_p$k >> $d/forge.log 2>&1
     log "done $name part $k: $(grep -h '^stopped' $d/forge.log | tail -1)"

@@ -34,6 +34,7 @@ from skillforge.contracts.specs import success_objects
 from skillforge.perception import Estimate, FrameSource, PerceivedEnv, PoseEstimator
 from skillforge.perception.estimators import quat_yaw, wrap
 from skillforge.sim import is_success
+from skillforge.sim.success import RestandTracker
 
 from .safety import Safety, SafetyLimits, Watchdog, Workspace
 
@@ -376,6 +377,7 @@ class RealEnv:
         self._start: dict[str, np.ndarray] = {}
         self._measured: dict[str, float] = {}
         self._obs: Observation | None = None
+        self._restand = RestandTracker(task)
 
     # -- contract ----------------------------------------------------------
 
@@ -385,6 +387,8 @@ class RealEnv:
         obs = self._env.reset(seed)
         self._start = {n: s.pos.copy() for n, s in obs.objects.items()}
         self._measured = {}
+        self._restand = RestandTracker(self.task)  # dominoes: fell, then stood back up (measured tilt)
+        self._update_restand(obs)
         for name, target in self._arm.targets.items():
             if name in obs.objects:
                 nominal = np.asarray(self.task.scene.object(name).pose.pos, dtype=float)
@@ -407,15 +411,24 @@ class RealEnv:
             self._arm.safety_log.append((self._arm._k, f"safety:exception:{name}"))
             return self._obs, StepInfo(success=False, terminated=True, events=[f"safety:exception:{name}"])
         self._obs = obs
+        events = list(info.events) + self._update_restand(obs)
         # every object the success spec names must be seen (a multi-object spec has no `.object`)
         needed = success_objects(self.task.success)
         success = (
             self._arm.stopped is None
             and self._hand_clear(obs)
             and all(n in obs.objects for n in needed)
-            and is_success(self.task, {n: s.pos for n, s in obs.objects.items()}, self._start)
+            and is_success(self.task, {n: s.pos for n, s in obs.objects.items()}, self._start,
+                           quats={n: s.quat for n, s in obs.objects.items()}, restood=self._restand.restood)
         )
-        return obs, StepInfo(success=bool(success), terminated=info.terminated, events=info.events)
+        return obs, StepInfo(success=bool(success), terminated=info.terminated, events=events)
+
+    def _update_restand(self, obs: Observation) -> list[str]:
+        """Feed measured orientations to the fell/restood tracker, once every tracked object is seen."""
+        seen = {n: obs.objects[n].quat for n in self._restand.leaves if n in obs.objects}
+        if len(seen) < len(self._restand.leaves):
+            return []
+        return self._restand.update(seen)
 
     def _hand_clear(self, obs: Observation) -> bool:
         """Success counts only once the gripper has let go. Bookkeeping carries a held can with the

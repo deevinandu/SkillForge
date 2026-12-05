@@ -14,6 +14,7 @@ import argparse
 import importlib
 import inspect
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -108,6 +109,9 @@ def cmd_forge(args: argparse.Namespace) -> int:
         return 2
     if args.from_scratch and hasattr(improver, "directive"):
         improver.directive = SCRATCH_DIRECTIVE
+    notes_path = os.environ.get("SKILLFORGE_FAILURE_NOTES")  # opt-in; only this run's improver, never the verifier
+    if notes_path and hasattr(improver, "failure_notes"):
+        improver.failure_notes = Path(notes_path)
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     out = Path(args.out) / stamp

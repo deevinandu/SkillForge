@@ -22,7 +22,7 @@ and is shown every lesson verified so far (its lesson library starts as the prev
 | step | task | run | status |
 |---|---|---|---|
 | 1 | `franka_standup_one_domino_free` | ONE_A | done: 37/50, lesson L001 verified |
-| 2 | `franka_rebuild_2_fallen_dominoes_free` | TWO_A | Malavika: running; pushes `TWO_A.tgz` here when done |
+| 2 | `franka_rebuild_2_fallen_dominoes_free` | TWO_A | done (Malavika): 28/50; L003 verified, L002 refuted; `TWO_A.tgz` pushed |
 | 3 | `franka_rebuild_3_fallen_dominoes_free` | THREE_A | teammate A, after `TWO_A.tgz` appears |
 | 4 | `franka_rebuild_fallen_dominoes_free` | FOUR_A | teammate B, after teammate A pushes `THREE_A.tgz` |
 Up to 3 agent rounds per step, stopping at 90%. After each step its archive is pushed here
@@ -59,6 +59,20 @@ unpacking it, with `TASK=` set to its task.)
   (`pack DOM_A`), the other unpacks it and runs the same command, which continues from the best
   version with the rounds left (`forge --from-scratch --resume-from`). A usage limit pauses the
   script, and the run continues afterwards from the best version.
+
+### Step 2: two dominoes, shown L001 (Malavika's laptop, 2026-12-01 22:09 - 2026-12-02 00:30)
+| round | gate 0-49 | |
+|---|---|---|
+| 0 blank | 0/50 | |
+| 1 | 17/50 | accepted, +17/-0; ik_failure 31 |
+| 2 | **28/50 (56%)** | accepted, +18/-7 vs round 1, p=0.02; ik_failure 20, collision 2 |
+| 3 | 28/50 | no change, rejected |
+- L001 (from step 1) was shown and **graded helpful 3 times** by the step-2 agents (+3/-0).
+- **L003** "tilt the pinch hand further from vertical" (parameter-only, Franka): verified blind,
+  17/30 vs its parent, +10/-4. Promoted.
+- **L002** "re-lay a lying domino at a canonical pose first" (code, Franka): **refuted**: two blind
+  attempts reached 0/30 and 3/30 (p=0.125). Not shown to later steps.
+- The two lessons were verified at the same time (forge now does this by default, `--verify-parallel`).
 
 ## Who runs what (each on their own laptop and Claude account)
 Setup once (about 10 minutes):
@@ -138,3 +152,8 @@ large domino yaw and the hand hitting `shelf_3` for dominoes on the right side.
 `./dev_eval` and read-only commands run in its shell), it concluded the shell was gone and
 submitted untested edits. The agent instructions now say what runs and what is refused (later runs
 only). One session also tried `find /` for the repo's source; refused, as intended.
+
+## Hardware
+The best program for each step, the lessons, the failure notes and step-by-step instructions for
+the lab arm are in [hardware/](hardware/HANDOVER.md). Nothing has run on a real arm yet: read
+section 3 of the handover first (the domino camera estimator and the real domino size are missing).

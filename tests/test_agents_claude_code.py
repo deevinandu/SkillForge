@@ -182,6 +182,48 @@ def _report(task, skill):
     return evaluate_source(task, skill, "skillforge.sim:make_env", range(4)).report
 
 
+def test_failure_notes_are_shown_and_appended_with_the_verdict(stub_task, tmp_path):
+    from skillforge.agents.claude_code import read_failure_notes
+
+    notes = tmp_path / "notes" / "FAILURE_NOTES.md"
+    notes.parent.mkdir()
+    notes.write_text("## other_task 0.0.1 (from 0.0.0 at 0%)\nChange: x\nWhy it still fails / next: elbow hits post\nGate: REJECTED (no gain)\n\n")
+    seen: dict[str, str] = {}
+
+    class WithNotes(Script):
+        def __call__(self, cmd, cwd: Path, timeout_s):
+            seen["prompt"] = cmd[cmd.index("-p") + 1]
+            f = cwd / "EARLIER_FAILURES.md"
+            seen["earlier"] = f.read_text() if f.exists() else ""
+            (cwd / "FAILURES.md").write_text("Still drops it short of the bin; tighten further.")
+            return super().__call__(cmd, cwd, timeout_s)
+
+    imp = _imp(WithNotes(_tighter), tmp_path)
+    imp.failure_notes = notes
+    seed = load_seed_skill("pick_place_v01")
+    cand = imp.propose(stub_task, seed, _report(stub_task, seed))
+    assert "elbow hits post" in seen["earlier"] and "EARLIER_FAILURES.md" in seen["prompt"] and "FAILURES.md" in seen["prompt"]
+    assert len(read_failure_notes(notes)) == 1  # the new entry waits for the gate verdict
+    imp.record_outcome(cand.version, False, "no significant gain")
+    entries = read_failure_notes(notes)
+    assert len(entries) == 2 and entries[1].startswith(f"## {stub_task.id} 0.1.1")
+    assert "tighten further" in entries[1] and "Gate: REJECTED (no significant gain)" in entries[1]
+
+
+def test_failure_notes_are_off_by_default(stub_task, tmp_path):
+    seen: dict[str, str] = {}
+
+    class Spy(Script):
+        def __call__(self, cmd, cwd: Path, timeout_s):
+            seen["prompt"] = cmd[cmd.index("-p") + 1]
+            return super().__call__(cmd, cwd, timeout_s)
+
+    imp = _imp(Spy(_tighter), tmp_path)
+    seed = load_seed_skill("pick_place_v01")
+    imp.propose(stub_task, seed, _report(stub_task, seed))
+    assert "FAILURES.md" not in seen["prompt"]
+
+
 def test_instructions_say_which_shell_commands_are_allowed():
     """A refused `sed -i` once made the agent stop testing for the rest of its session."""
     from skillforge.agents.claude_code import INSTRUCTIONS

@@ -219,6 +219,13 @@ class ClaudeCodeImprover:
         self.claude_bin = claude_bin
         self.runner = runner
         self.notes: list[str] = []
+        # failure notes (opt-in, off by default): a Markdown file shared across rounds AND runs. Before
+        # each round the agent reads the latest 40 entries (EARLIER_FAILURES.md); after it, it writes
+        # FAILURES.md (why it still fails, what to try next), appended here with the gate verdict.
+        # Kept apart from the lesson library: nothing here is verified. The blind verifier never gets it.
+        self.failure_notes: Path | None = None
+        self.failure_notes_shown: int = 40
+        self._pending_note: str | None = None
         # scoped lessons (docs/LESSONS.md): set by run_loop / curate before each propose()
         self.lessons_text: str = ""  # promoted lessons for this robot, rendered; written to LESSONS.md
         self.directive: str = ""  # an extra instruction (the verifier's "reproduce", the checker's "apply only")
@@ -271,6 +278,16 @@ class ClaudeCodeImprover:
         notes = ""
         if self.notes:
             notes = "\nEarlier attempts in this run (learn from them):\n" + "\n".join(f"- {n}" for n in self.notes[-10:]) + "\n"
+        if self.failure_notes is not None:
+            earlier = read_failure_notes(self.failure_notes)[-self.failure_notes_shown:]
+            if earlier:
+                (ws / "EARLIER_FAILURES.md").write_text("# Why earlier attempts failed\n\n" + "\n\n".join(earlier) + "\n")
+                notes += ("\nEARLIER_FAILURES.md holds notes from earlier rounds and earlier runs on related tasks: what each "
+                          "attempt changed, its gate result, why it still failed and what to try next. Read it first and do "
+                          "not repeat a fix that already failed.\n")
+            notes += (f"\nBesides RATIONALE.md, write {FAILURE_NOTE_FILE}: at most six sentences on why the remaining "
+                      "failures happen (which object, which phase of the program, which failure tag, how you know) "
+                      "and what the next attempt should change.\n")
         return INSTRUCTIONS.format(
             name=current.name,
             version=current.version,
@@ -330,7 +347,23 @@ class ClaudeCodeImprover:
 
     def record_outcome(self, version: str, accepted: bool, reason: str) -> None:
         """Called by `run_loop` after the gate: the verdict goes into the next round's notes."""
-        self.notes.append(f"{version} gate verdict: {'ACCEPTED' if accepted else 'REJECTED'} ({reason[:200]})")
+        verdict = f"{'ACCEPTED' if accepted else 'REJECTED'} ({reason[:200]})"
+        self.notes.append(f"{version} gate verdict: {verdict}")
+        if self._pending_note is not None:
+            self._write_failure_note(f"{self._pending_note}\nGate: {verdict}")
+            self._pending_note = None
+
+    def _write_failure_note(self, entry: str) -> None:
+        if self.failure_notes is None:
+            return
+        self.failure_notes.parent.mkdir(parents=True, exist_ok=True)
+        with self.failure_notes.open("a") as f:
+            f.write(entry.strip() + "\n\n")
+
+    def _failure_entry(self, task: TaskSpec, ws: Path, head: str, rationale: str) -> str:
+        fn = ws / FAILURE_NOTE_FILE
+        why = fn.read_text().strip()[:1500] if fn.exists() else "(no FAILURES.md written)"
+        return f"## {task.id} {head}\nChange: {rationale.strip()[:800]}\nWhy it still fails / next: {why}"
 
     def propose(self, task: TaskSpec, current: SkillSource, report: EvalReport) -> SkillSource:
         new_version = bump_version(current.version)
@@ -360,6 +393,9 @@ class ClaudeCodeImprover:
                     if chk.ok:
                         self.lesson_report = _read_lesson_report(ws)
                         self.notes.append(f"{new_version} (from {current.version} at {report.success_rate:.0%}): {cand.rationale[:300]}")
+                        if self.failure_notes is not None:
+                            self._pending_note = self._failure_entry(
+                                task, ws, f"{new_version} (from {current.version} at {report.success_rate:.0%})", cand.rationale)
                         return cand
                     last_err = f"sandbox {chk.stage} failed:\n{chk.error}"
                 except (ValueError, SyntaxError) as e:
@@ -373,7 +409,25 @@ class ClaudeCodeImprover:
             res = self._call(ws, fix, resume=session)
             session = res.session_id or session
         self.notes.append(f"attempt from {current.version} produced no valid skill: {last_err[:200]}")
+        if self.failure_notes is not None:
+            rat = ws / "RATIONALE.md"
+            self._write_failure_note(
+                self._failure_entry(task, ws, f"attempt from {current.version}: no valid skill",
+                                    rat.read_text() if rat.exists() else "")
+                + f"\nError: {last_err.strip()[-400:]}")
         raise ImproverError(f"claude-code produced no valid skill (workspace {ws}); last error: {last_err[-1500:]}")
+
+
+FAILURE_NOTE_FILE = "FAILURES.md"
+FAILURE_NOTES_ENV = "SKILLFORGE_FAILURE_NOTES"  # path: turns failure notes on for `skillforge forge`
+
+
+def read_failure_notes(path: Path) -> list[str]:
+    """The entries of a failure-notes file, oldest first (each starts with '## ')."""
+    if not path.exists():
+        return []
+    parts = ("\n" + path.read_text()).split("\n## ")[1:]
+    return [("## " + p).strip() for p in parts if p.strip()]
 
 
 def dev_seed_list(n: int) -> Sequence[int]:

@@ -1,0 +1,651 @@
+"""Rebuild fallen dominoes: pinch each lying domino near one end with a tilted hand, carry it to
+upright with a rigid hand rotation, place it on its spot (far spot first), then push the row.
+
+All arm motion goes through a built-in Panda IK sent as joint targets (tool offset calibrated at
+runtime), with candidate grasps scored by IK reachability and clearance to shelves/posts.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from skillforge.contracts import Action, Observation, TaskSpec
+from skillforge.skills.grasp import DOWN
+
+PI = np.pi
+_A = [0.0, 0.0, 0.0, 0.0825, -0.0825, 0.0, 0.088]
+_D = [0.333, 0.0, 0.316, 0.0, 0.384, 0.0, 0.0]
+_AL = [0.0, -PI / 2, PI / 2, PI / 2, -PI / 2, PI / 2, PI / 2]
+_QLO = np.array([-2.85, -1.70, -2.85, -3.00, -2.85, 0.02, -2.85])
+_QHI = np.array([2.85, 1.70, 2.85, -0.10, 2.85, 3.70, 2.85])
+
+
+def qmat(q):
+    w, x, y, z = q / np.linalg.norm(q)
+    return np.array([
+        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+    ])
+
+
+def rz(a):
+    c, s = np.cos(a), np.sin(a)
+    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.0]])
+
+
+def rx(a):
+    c, s = np.cos(a), np.sin(a)
+    return np.array([[1.0, 0, 0], [0, c, -s], [0, s, c]])
+
+
+def rotvec(R):
+    w = 0.5 * np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
+    s = np.linalg.norm(w)
+    c = 0.5 * (np.trace(R) - 1.0)
+    ang = np.arctan2(s, c)
+    if s < 1e-9:
+        return np.zeros(3)
+    return w / s * ang
+
+
+def expm(v):
+    ang = np.linalg.norm(v)
+    if ang < 1e-9:
+        return np.eye(3)
+    k = v / ang
+    K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+    return np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * K @ K
+
+
+def rot_step(Rc, Rt, maxang):
+    v = rotvec(Rt @ Rc.T)
+    a = np.linalg.norm(v)
+    if a < 1e-9:
+        return Rt.copy()
+    return expm(v * min(1.0, maxang / a)) @ Rc
+
+
+def fk(q):
+    """Returns origins (8,3) of frames 1..7 and flange, z axes (7,3), flange rotation."""
+    T = np.eye(4)
+    origins, zs = [], []
+    for i in range(7):
+        al, a, d, th = _AL[i], _A[i], _D[i], q[i]
+        ca, sa, ct, st = np.cos(al), np.sin(al), np.cos(th), np.sin(th)
+        M = np.array([[ct, -st, 0, a], [st * ca, ct * ca, -sa, -sa * d], [st * sa, ct * sa, ca, ca * d], [0, 0, 0, 1.0]])
+        T = T @ M
+        origins.append(T[:3, 3].copy())
+        zs.append(T[:3, 2].copy())
+    fl = T[:3, 3] + T[:3, 2] * 0.107
+    origins.append(fl)
+    return np.array(origins), np.array(zs), T[:3, :3].copy()
+
+
+class Scratch:
+    name = "scratch"
+    version = "0.0.2"
+
+    # tunables
+    TILT = (1.2, 0.95)
+    HOLD_OFF = 0.016
+    fatal = None
+    DBG = False
+    DBGSTAGE = 4
+    phase = ""
+    wasup: dict = {}
+    dyn_boxes: list = []
+    GRASP_DZ = 0.004
+    CARRY_HOVER = 0.09
+    PARTIAL = 0.74
+    X_OFF = 0.0
+    STAGE_COST = 10.0
+    STAGE_X = 0.38
+    STAGE_YS = (0.0, 0.09, -0.09)
+    MAX_ATTEMPTS = 6
+    STOP_AFTER = None
+    DEBUG_PHASE = None
+    HL = 0.025368  # domino half length
+    BOTTOM_AIM = 0.004
+
+    def reset(self, task: TaskSpec) -> None:
+        self.task = task
+        self.log: list[str] = []
+        self.cal = None
+        self.qn = None
+        self.obs = None
+        self.sm: dict[str, np.ndarray] = {}
+        self.gen = None
+        self.attempts: dict[str, int] = {}
+        self.names = [o.name for o in task.scene.objects]
+        self.spot = {}
+        for r in task.scene.regions:
+            if r.name.startswith("spot_"):
+                self.spot[r.name[5:]] = np.array(r.center, dtype=float)
+        self.boxes = [(np.array(f.center, float), np.array(f.half_extents, float)) for f in task.scene.fixtures]
+        self.order = sorted([n for n in self.names if n in self.spot], key=lambda n: -self.spot[n][0])
+        self.Rdown = qmat(np.array(DOWN, dtype=float))
+        self.last_cmd = None
+        self.wasup = {}
+        self.staged = {}
+        self.carryfailed = set()
+        self.phase = ""
+        self.fatal = None
+        self.dyn_boxes = []
+
+    # ------------------------------------------------------------------ kinematics
+    def _ee_from_q(self, q):
+        o, z, Rf = fk(q)
+        Rt = Rf @ self.cal[0]
+        p = o[7] + Rf @ self.cal[1]
+        return p, Rt, o, z
+
+    def _ik(self, p, R, q0, iters=12, lam=0.05, wr=0.7, knull=0.15, qmax=0.25):
+        q = q0.copy()
+        for _ in range(iters):
+            o, z, Rf = fk(q)
+            Re = Rf @ self.cal[0]
+            pe = o[7] + Rf @ self.cal[1]
+            ep = p - pe
+            er = rotvec(R @ Re.T)
+            if np.linalg.norm(ep) < 5e-4 and np.linalg.norm(er) < 3e-3:
+                break
+            J = np.zeros((6, 7))
+            for i in range(7):
+                J[:3, i] = np.cross(z[i], pe - o[i])
+                J[3:, i] = z[i]
+            J[3:] *= wr
+            err = np.concatenate([ep, er * wr])
+            Jp = J.T @ np.linalg.inv(J @ J.T + lam * lam * np.eye(6))
+            dq = Jp @ err
+            mid = 0.5 * (_QLO + _QHI)
+            tgt = 0.6 * self.qn + 0.4 * mid
+            dq += (np.eye(7) - Jp @ J) @ (knull * (tgt - q))
+            m = np.max(np.abs(dq))
+            if m > qmax:
+                dq *= qmax / m
+            q = np.clip(q + dq, _QLO, _QHI)
+        pe, Re, _, _ = self._ee_from_q(q)
+        return q, float(np.linalg.norm(p - pe)), float(np.linalg.norm(rotvec(R @ Re.T)))
+
+    def _clear_pen(self, q):
+        pe, Rt, o, _ = self._ee_from_q(q)
+        pts = []
+        for i in range(len(o) - 1):
+            pts.append(o[i])
+            pts.append(0.5 * (o[i] + o[i + 1]))
+        pts.append(o[-1])
+        pts.append(0.5 * (o[-1] + pe))
+        arm = np.array(pts)[2:]
+        hand = []
+        for s in (0.05, 0.09):
+            for w in (-0.09, 0.0, 0.09):
+                for xo in (-0.03, 0.03):
+                    hand.append(pe - Rt[:, 2] * s + Rt[:, 1] * w + Rt[:, 0] * xo)
+        pen = 0.0
+        for c, h in self.boxes + self.dyn_boxes:
+            for pt, m in [(x, 0.05) for x in arm] + [(x, 0.025) for x in hand]:
+                d = np.linalg.norm(np.maximum(np.abs(pt - c) - h, 0.0))
+                if d < m:
+                    pen += (m - d) / m
+        for pt in arm:
+            if pt[2] < 0.04:
+                pen += (0.04 - pt[2]) / 0.04
+        return pen
+
+    # ------------------------------------------------------------------ observation handling
+    def _update(self, obs):
+        self.obs = obs
+        for n, s in obs.objects.items():
+            p = np.asarray(s.pos, float)
+            if n not in self.sm or np.linalg.norm(p - self.sm[n]) > 0.02:
+                self.sm[n] = p.copy()
+            else:
+                self.sm[n] = 0.6 * self.sm[n] + 0.4 * p
+
+    def _calibrate(self, obs):
+        q = np.asarray(obs.qpos, float)[:7]
+        o, z, Rf = fk(q)
+        Re = qmat(np.asarray(obs.ee_quat, float))
+        pe = np.asarray(obs.ee_pos, float)
+        self.cal = (Rf.T @ Re, Rf.T @ (pe - (o[7] + 0.0)))
+        # note: flange point o[7] is the flange origin (frame 7 origin + 0.107 z)
+        self.qn = q.copy()
+
+    def _dom(self, n):
+        o = self.obs.objects[n]
+        return self.sm[n], qmat(np.asarray(o.quat, float))
+
+    def _standing(self, n):
+        o = self.obs.objects[n]
+        R = qmat(np.asarray(o.quat, float))
+        return R[2, 2] > 0.9
+
+    def _target(self, n):
+        s = self.spot[n].copy()
+        s[0] += self.X_OFF
+        return s
+
+    def _done(self, n):
+        if n not in self.obs.objects:
+            return True
+        if not self._standing(n):
+            return False
+        p = self.sm[n]
+        return p[2] > 0.02
+
+    # ------------------------------------------------------------------ generator helpers
+    def _cur(self):
+        return np.asarray(self.obs.ee_pos, float), qmat(np.asarray(self.obs.ee_quat, float))
+
+    def _wait(self, n, g):
+        p, R = self._cur()
+        for _ in range(n):
+            yield (p, R, g)
+
+    def _goto(self, p, R, g, tol=0.006, rtol=0.05, step=0.02, rot=0.08, timeout=150, check=None):
+        for _ in range(timeout):
+            ee, Rc = self._cur()
+            pt = p() if callable(p) else p
+            d = pt - ee
+            dist = float(np.linalg.norm(d))
+            ang = float(np.linalg.norm(rotvec(R @ Rc.T)))
+            if dist < tol and ang < rtol:
+                return True
+            if check is not None and not check():
+                return False
+            cp = ee + d * min(1.0, step / max(dist, 1e-9))
+            yield (cp, rot_step(Rc, R, rot), g)
+        return False
+
+    # ------------------------------------------------------------------ planning
+    def _plan(self, n, P=None, Rd=None):
+        if P is None:
+            P, Rd = self._dom(n)
+        kv = int(np.argmax(np.abs(Rd[2, :])))
+        if kv == 2:
+            return None
+        a_idx = 1 if kv == 0 else 0
+        a_w = Rd[:, a_idx].copy()
+        a_w[2] = 0.0
+        a_w /= np.linalg.norm(a_w)
+        zl = Rd[:, 2].copy()
+        zl[2] = 0.0
+        zl /= np.linalg.norm(zl)
+        tgt = self._target(n)
+        ct = np.array([tgt[0], tgt[1], self.HL])
+        self.dyn_boxes = []
+        for m in self.order:
+            if m != n and m in self.obs.objects and self._standing(m) and self.sm[m][2] > 0.02:
+                self.dyn_boxes.append((self.sm[m].copy(), np.array([0.008, 0.0126, 0.0254])))
+        best = None
+        for e in (1,):
+            for fs in (1, -1):
+                for yaw in (0.0, PI):
+                    for t in self.TILT:
+                        eend = e * zl
+                        g = P + eend * (self.HL - self.HOLD_OFF)
+                        g[2] = P[2] + self.GRASP_DZ
+                        h0 = -eend
+                        zh = np.cos(t) * np.array([0, 0, -1.0]) + np.sin(t) * h0
+                        yh = fs * a_w
+                        xh = np.cross(yh, zh)
+                        Rh = np.stack([xh, yh, zh], axis=1)
+                        Rd1 = rz(yaw) if e == 1 else rz(yaw) @ rx(PI)
+                        R1 = Rd1 @ Rd.T @ Rh
+                        e2c = Rh.T @ (P - g)
+                        pp = ct - R1 @ e2c
+                        cost = 0.0
+                        z1 = R1[:, 2]
+                        cost += 6.0 * max(0.0, z1[2] + 0.5)
+                        cost += 6.0 * max(0.0, -z1[0]) - 0.5 * z1[0]
+                        poses = [(g + np.array([0, 0, 0.10]), Rh), (g, Rh)]
+                        lift = g + np.array([0, 0, 0.11])
+                        hov = pp + np.array([0, 0, self.CARRY_HOVER])
+                        for f in (0.0, 0.5, 1.0):
+                            poses.append(((1 - f) * lift + f * hov, expm(f * rotvec(R1 @ Rh.T)) @ Rh))
+                        poses.append((pp, R1))
+                        q = self.qn
+                        ok = True
+                        for pt_, Rt_ in poses:
+                            q, ep, er = self._ik(pt_, Rt_, q, iters=40)
+                            if ep > 0.006 or er > 0.06:
+                                cost += 60.0
+                                ok = False
+                            cost += 4.0 * self._clear_pen(q)
+                            lim = np.minimum(q - _QLO, _QHI - q)
+                            cost += 3.0 * float(np.sum(np.maximum(0.0, 0.3 - lim)))
+                            cost += 0.3 * float(np.linalg.norm(q - self.qn))
+                        if best is None or cost < best[0]:
+                            best = (cost, dict(e=e, g=g, Rh=Rh, Rd=Rd, Rd1=Rd1, t=t, eend=eend, ok=ok, cost=cost))
+        return best[1] if best else None
+
+    # ------------------------------------------------------------------ behaviours
+    def _relay(self, n):
+        """Top-down pinch the lying domino and re-lay it at the staging pose (good for standing)."""
+        P, Rd = self._dom(n)
+        kv = int(np.argmax(np.abs(Rd[2, :])))
+        if kv == 2:
+            return
+        a_idx = 1 if kv == 0 else 0
+        zl = Rd[:, 2].copy()
+        zl[2] = 0.0
+        zl /= np.linalg.norm(zl)
+        head0 = np.arctan2(zl[1], zl[0])
+        bs = None
+        for sy in self.STAGE_YS:
+            for psi in (PI / 2, -PI / 2, PI, 0.0):
+                dl = (psi - head0 + PI) % (2 * PI) - PI
+                Ph = np.array([self.STAGE_X, sy, P[2]])
+                pl_ = self._plan(n, Ph, rz(dl) @ Rd)
+                if pl_ is not None and (bs is None or pl_["cost"] < bs[0]):
+                    bs = (pl_["cost"], sy, dl)
+            if bs is not None and bs[0] < self.STAGE_COST:
+                break
+        delta = bs[2]
+        S = np.array([self.STAGE_X, bs[1]])
+        zg = P[2] + self.GRASP_DZ
+        best = None
+        for axis in (Rd[:, a_idx], zl):
+            ax = axis.copy()
+            ax[2] = 0.0
+            ax /= np.linalg.norm(ax)
+            for fs in (1, -1):
+                yh = fs * ax
+                zh = np.array([0.0, 0.0, -1.0])
+                Rh = np.stack([np.cross(yh, zh), yh, zh], axis=1)
+                Rp = rz(delta) @ Rh
+                poses = [(np.array([P[0], P[1], zg + 0.10]), Rh), (np.array([P[0], P[1], zg]), Rh),
+                         (np.array([S[0], S[1], zg + 0.10]), Rp), (np.array([S[0], S[1], zg]), Rp)]
+                q = self.qn
+                cost = 0.0
+                for pt_, Rt_ in poses:
+                    q, ep, er = self._ik(pt_, Rt_, q, iters=30)
+                    if ep > 0.006 or er > 0.06:
+                        cost += 60.0
+                    cost += 4.0 * self._clear_pen(q)
+                    lim = np.minimum(q - _QLO, _QHI - q)
+                    cost += 3.0 * float(np.sum(np.maximum(0.0, 0.3 - lim)))
+                if best is None or cost < best[0]:
+                    best = (cost, Rh, Rp)
+        _, Rh, Rp = best
+        self.log.append(f"relay {n} c={best[0]:.0f} stage={bs[0]:.0f} y={bs[1]} d={delta:.2f}")
+        self.phase = f"{n}:relay"
+        ee, Rc = self._cur()
+        yield from self._goto(np.array([ee[0], ee[1], max(ee[2], 0.2)]), Rc, 0.0, tol=0.01, rtol=1.0)
+
+        def gp():
+            Pn = self.sm[n]
+            return np.array([Pn[0], Pn[1], zg])
+
+        yield from self._goto(lambda: gp() + np.array([0, 0, 0.12]), Rh, 0.0, tol=0.008, step=0.03, rot=0.1)
+        for _ in range(120):
+            ee, Rc = self._cur()
+            g = gp()
+            exy = g[:2] - ee[:2]
+            if np.linalg.norm(exy) < 0.004 and ee[2] <= g[2] + 0.003:
+                break
+            dz = 0.0
+            if np.linalg.norm(exy) < 0.006:
+                dz = -min(0.01, max(0.0, ee[2] - g[2]))
+            sxy = exy * min(1.0, 0.01 / max(np.linalg.norm(exy), 1e-9))
+            yield (ee + np.array([sxy[0], sxy[1], dz]), Rh, 0.0)
+        p0, R0 = self._cur()
+        for _ in range(25):
+            yield (p0, R0, 1.0)
+        yield from self._goto(p0 + np.array([0, 0, 0.12]), R0, 1.0, tol=0.01, rtol=1.0, step=0.015)
+        ee, Rn = self._cur()
+        Pn = np.asarray(self.obs.objects[n].pos, float)
+        if self.obs.gripper_width < 0.004 or np.linalg.norm(Pn - ee) > 0.05 or Pn[2] < 0.03:
+            self.log.append(f"relay miss w={self.obs.gripper_width:.3f}")
+            yield from self._release_up(n)
+            return
+        off = Pn[:2] - ee[:2]
+        # carry so the domino centre lands on S (observed offset rotates with the hand)
+        c2 = np.array([np.cos(delta), np.sin(delta)])
+        offr = np.array([c2[0] * off[0] - c2[1] * off[1], c2[1] * off[0] + c2[0] * off[1]])
+        tgt = np.array([S[0] - offr[0], S[1] - offr[1], ee[2]])
+        yield from self._goto(tgt, Rp, 1.0, tol=0.008, rtol=0.05, step=0.02, rot=0.06, timeout=300)
+        yield from self._goto(np.array([tgt[0], tgt[1], zg + 0.002]), Rp, 1.0, tol=0.004, rtol=1.0, step=0.01, timeout=80)
+        yield from self._wait(14, 0.0)
+        ee, Rc = self._cur()
+        yield from self._goto(ee + np.array([0, 0, 0.13]), Rc, 0.0, tol=0.01, rtol=1.0, step=0.02)
+        yield from self._wait(10, 0.0)
+
+    def _stand(self, n):
+        pl = self._plan(n)
+        if pl is None:
+            return
+        if (pl["cost"] > self.STAGE_COST or n in self.carryfailed) and self.staged.get(n, 0) < 2:
+            self.carryfailed.discard(n)
+            self.staged[n] = self.staged.get(n, 0) + 1
+            yield from self._relay(n)
+            pl = self._plan(n)
+            if pl is None:
+                return
+            self.log.append(f"post-relay c={pl['cost']:.0f}")
+        self.log.append(f"stand {n} c={pl['cost']:.0f} ok={pl['ok']} g={np.round(pl['g'],2).tolist()} yh={np.round(pl['Rh'][:,1],1).tolist()} zh={np.round(pl['Rh'][:,2],1).tolist()}")
+        Rh, Rd, Rd1, eend = pl["Rh"], pl["Rd"], pl["Rd1"], pl["eend"]
+        gp0 = pl["g"]
+
+        def gpt():
+            P = self.sm[n]
+            g = P + eend * (self.HL - self.HOLD_OFF)
+            g[2] = P[2] + self.GRASP_DZ
+            return g
+
+        # rise, then move over the grasp point
+        ee, Rc = self._cur()
+        self.phase = f"{n}:rise"
+        yield from self._goto(np.array([ee[0], ee[1], max(ee[2], 0.2)]), Rc, 0.0, tol=0.01, rtol=1.0)
+        self.phase = f"{n}:hover"
+        yield from self._goto(lambda: gpt() + np.array([0, 0, 0.16 - self.GRASP_DZ]), Rh, 0.0, tol=0.008, step=0.03, rot=0.1)
+        yield from self._goto(lambda: gpt() + np.array([0, 0, 0.05]), Rh, 0.0, tol=0.01, step=0.02, rot=0.1)
+        # descend with xy servo
+        self.phase = f"{n}:descend"
+        for _ in range(120):
+            ee, Rc = self._cur()
+            g = gpt()
+            exy = g[:2] - ee[:2]
+            if np.linalg.norm(exy) < 0.004 and ee[2] <= g[2] + 0.003:
+                break
+            dz = 0.0
+            if np.linalg.norm(exy) < 0.006:
+                dz = -min(0.01, max(0.0, ee[2] - g[2]))
+            sxy = exy * min(1.0, 0.01 / max(np.linalg.norm(exy), 1e-9))
+            yield (ee + np.array([sxy[0], sxy[1], dz]), Rh, 0.0)
+        # close
+        p0, R0 = self._cur()
+        for _ in range(25):
+            yield (p0, R0, 1.0)
+        # lift
+        self.phase = f"{n}:lift"
+        yield from self._goto(p0 + np.array([0, 0, 0.11]), R0, 1.0, tol=0.01, rtol=1.0, step=0.015)
+        ee, Rn = self._cur()
+        P = np.asarray(self.obs.objects[n].pos, float)
+        Rdn = qmat(np.asarray(self.obs.objects[n].quat, float))
+        if self.obs.gripper_width < 0.004 or np.linalg.norm(P - ee) > 0.05 or P[2] < 0.03:
+            self.log.append(f"miss w={self.obs.gripper_width:.3f} d={np.linalg.norm(P - ee):.3f} z={P[2]:.3f}")
+            yield from self._goto(ee + np.array([0, 0, 0.06]), Rn, 0.0, tol=0.01, rtol=1.0)
+            return
+        if self.DEBUG_PHASE == "lift":
+            while True:
+                yield from self._wait(5, 1.0)
+        Rrel = Rn.T @ Rdn
+        e2c = Rn.T @ (P - ee)
+        R1 = Rd1 @ Rrel.T
+        # Rd1 is the planned upright rotation of the domino; Rrel holds actual grasp slop.
+        tgt = self._target(n)
+        ct = np.array([tgt[0], tgt[1], self.HL])
+
+        def held_ok():
+            ee_, Rc_ = self._cur()
+            exp = ee_ + Rc_ @ e2c
+            return np.linalg.norm(np.asarray(self.obs.objects[n].pos, float) - exp) < 0.06
+
+        hov = ct - R1 @ e2c + np.array([0, 0, self.CARRY_HOVER])
+        ok = yield from self._goto(hov, R1, 1.0, tol=0.008, rtol=0.06, step=0.01, rot=0.04, timeout=500, check=held_ok)
+        if not ok:
+            ee_, Rc_ = self._cur()
+            self.carryfailed.add(n)
+            self.log.append(f"carry fail {n}")
+            yield from self._release_up(n)
+            return
+        # lower with servo
+        self.phase = f"{n}:lower"
+        cnt = 0
+        for it in range(160):
+            ee, Rc = self._cur()
+            P = self.sm[n]
+            exy = ct[:2] - P[:2]
+            bottom = P[2] - self.HL
+            sxy = np.clip(0.5 * exy, -0.006, 0.006)
+            dz = float(np.clip(self.BOTTOM_AIM - bottom, -0.008, 0.008))
+            if np.linalg.norm(exy) > 0.012:
+                dz = max(dz, 0.0) if bottom < 0.05 else dz
+            Rdn_ = qmat(np.asarray(self.obs.objects[n].quat, float))
+            vtilt = rotvec(Rd1 @ Rdn_.T)
+            atilt = float(np.linalg.norm(vtilt))
+            if bottom < 0.008 and np.linalg.norm(exy) < 0.006 and (atilt < 0.05 or it > 70):
+                cnt += 1
+                if cnt >= 3:
+                    break
+            else:
+                cnt = 0
+            if not held_ok():
+                break
+            if atilt > 1e-6:
+                vtilt = vtilt * min(1.0, 0.03 / atilt) * min(1.0, 0.6)
+            yield (ee + np.array([sxy[0], sxy[1], dz]), expm(vtilt) @ Rc, 1.0)
+        # release
+        self.phase = f"{n}:release"
+        ee, Rc = self._cur()
+        if False:
+            self.fatal = (f"lowered n={n} cnt={cnt} bottom={self.sm[n][2]-self.HL:.3f} exy={np.round(ct[:2]-self.sm[n][:2],3).tolist()} "
+                          f"held={held_ok()} w={self.obs.gripper_width:.3f} ee={np.round(ee,3).tolist()} cost={pl['cost']:.1f} "
+                          f"zh={np.round(Rc[:,2],2).tolist()} yh={np.round(Rc[:,1],2).tolist()} rdz={Rd[2].round(2).tolist()} ev={self.obs.t:.1f}")
+            yield (ee, Rc, 1.0)
+        neigh = False
+        for m in self.order:
+            if m != n and m in self.obs.objects and self._standing(m):
+                pm = self.sm[m]
+                if abs(pm[0] - ct[0]) < 0.06 and abs(pm[1] - ct[1]) < 0.05 and pm[2] > 0.02:
+                    neigh = True
+        if abs(Rc[0, 1]) > 0.6 and neigh:
+            for _ in range(12):
+                yield (ee, Rc, self.PARTIAL)
+            ee, Rc = self._cur()
+            yield from self._goto(ee + np.array([0, 0, 0.06]), Rc, self.PARTIAL, tol=0.008, rtol=1.0, step=0.01, timeout=25)
+            yield from self._wait(8, 0.0)
+        else:
+            yield from self._wait(14, 0.0)
+        ee, Rc = self._cur()
+        if self.DBG and self.DBGSTAGE == 1:
+            o_ = self.obs.objects[n]
+            self.fatal = f"opened {n} dom={np.round(o_.pos,3).tolist()} r22={qmat(np.asarray(o_.quat,float))[2,2]:.2f} ee={np.round(ee,3).tolist()} w={self.obs.gripper_width:.3f}"
+            yield (ee, Rc, 0.0)
+        yield from self._goto(ee - Rc[:, 2] * 0.10, Rc, 0.0, tol=0.01, rtol=1.0, step=0.01, timeout=30)
+        ee, Rc = self._cur()
+        if self.DBG and self.DBGSTAGE == 2:
+            o_ = self.obs.objects[n]
+            self.fatal = f"backoff {n} dom={np.round(o_.pos,3).tolist()} r22={qmat(np.asarray(o_.quat,float))[2,2]:.2f} ee={np.round(ee,3).tolist()}"
+            yield (ee, Rc, 0.0)
+        self.phase = f"{n}:up"
+        yield from self._goto(np.array([ee[0], ee[1], 0.2]), Rc, 0.0, tol=0.01, rtol=1.0, step=0.02)
+        yield from self._wait(8, 0.0)
+        self.phase = f"{n}:done"
+
+    def _release_up(self, n):
+        ee, Rc = self._cur()
+        for _ in range(10):
+            yield (ee, Rc, 0.0)
+        yield from self._goto(np.array([ee[0], ee[1], 0.2]), Rc, 0.0, tol=0.01, rtol=1.0)
+
+    def _push(self):
+        last = self.order[-1]
+        ee, Rc = self._cur()
+        yield from self._goto(np.array([ee[0], ee[1], 0.2]), Rc, 1.0, tol=0.01, rtol=1.0)
+        Rp = self.Rdown
+        P = self.sm[last]
+        yield from self._goto(lambda: np.array([self.sm[last][0] - 0.07, self.sm[last][1], 0.15]), Rp, 1.0, tol=0.01, rot=0.1)
+        yield from self._goto(lambda: np.array([self.sm[last][0] - 0.05, self.sm[last][1], 0.043]), Rp, 1.0, tol=0.006, step=0.012)
+        x_end = self.sm[last][0] + 0.04
+        for _ in range(80):
+            ee, Rc = self._cur()
+            if ee[0] >= x_end:
+                break
+            yield (np.array([ee[0] + 0.012, self.sm[last][1], 0.043]), Rp, 1.0)
+        ee, Rc = self._cur()
+        yield from self._goto(ee + np.array([0, 0, 0.12]), Rp, 1.0, tol=0.01, rtol=1.0)
+
+    def _main(self):
+        yield from self._wait(2, 0.0)
+        while True:
+            todo = None
+            for n in self.order:
+                if not self._done(n) and self.attempts.get(n, 0) < self.MAX_ATTEMPTS:
+                    todo = n
+                    break
+            if todo is None or (self.STOP_AFTER is not None and sum(self.attempts.values()) >= self.STOP_AFTER):
+                if self.STOP_AFTER is not None:
+                    while True:
+                        ee, Rc = self._cur()
+                        yield (ee, Rc, 0.0)
+                break
+            if self.DBG and self.attempts.get(todo, 0) >= 1:
+                st = []
+                for m in self.order:
+                    o = self.obs.objects[m]
+                    Rm = qmat(np.asarray(o.quat, float))
+                    st.append(f"{m}:{np.round(o.pos,3).tolist()} r22={Rm[2,2]:.2f} done={self._done(m)}")
+                self.fatal = f"redo {todo} LOG " + "; ".join(self.log[-6:]) + " ## " + " | ".join(st)
+                yield (self._cur()[0], self._cur()[1], 0.0)
+            self.attempts[todo] = self.attempts.get(todo, 0) + 1
+            yield from self._stand(todo)
+        self.phase = "push"
+        yield from self._push()
+        yield from self._wait(100, 1.0)
+        if self.DBG and self.DBGSTAGE == 4:
+            st = []
+            for m in self.order:
+                o = self.obs.objects[m]
+                Rm = qmat(np.asarray(o.quat, float))
+                st.append(f"{m}:{np.round(o.pos,3).tolist()} zax={np.round(Rm[:,2],2).tolist()}")
+            self.fatal = "afterpush t=%.0f " % self.obs.t + " | ".join(st)
+        while True:
+            ee, Rc = self._cur()
+            yield (ee, Rc, 1.0)
+
+    # ------------------------------------------------------------------ act
+    def act(self, obs: Observation) -> Action:
+        if self.cal is None:
+            self._calibrate(obs)
+        self._update(obs)
+        if self.DBG and self.DBGSTAGE == 3:
+            for m in self.order:
+                Rm = qmat(np.asarray(obs.objects[m].quat, float))
+                up = Rm[2, 2] ** 2 > 0.8 and obs.objects[m].pos[2] > 0.02
+                if up:
+                    self.wasup[m] = True
+                elif self.wasup.get(m) and Rm[2, 2] ** 2 < 0.5 and self.phase.split(":")[0] != m:
+                    self.fatal = f"knocked {m} during {self.phase} ee={np.round(obs.ee_pos,3).tolist()} zh={np.round(qmat(np.asarray(obs.ee_quat,float))[:,2],2).tolist()} dom={np.round(obs.objects[m].pos,3).tolist()} t={obs.t:.1f}"
+        if self.fatal:
+            raise RuntimeError(self.fatal)
+        cmd = None
+        for _ in range(3):
+            try:
+                if self.gen is None:
+                    self.gen = self._main()
+                cmd = next(self.gen)
+                break
+            except StopIteration:
+                self.gen = None
+            except Exception as ex:  # keep going: restart the program
+                self.log.append(f"exc {ex!r}")
+                self.gen = None
+        if cmd is None:
+            return Action(mode="ee", ee_pos=np.asarray(obs.ee_pos).copy(), ee_quat=np.asarray(obs.ee_quat).copy(), gripper=0.0)
+        p, R, g = cmd
+        q0 = np.asarray(obs.qpos, float)[:7]
+        q, _, _ = self._ik(p, R, q0, iters=10)
+        return Action(mode="joint", joint_targets=q, gripper=float(np.clip(g, 0.0, 1.0)))
