@@ -99,7 +99,8 @@ class DominoEstimator:
     min_height: float = 0.005  # m above the table plane to count as object
     voxel: float = 0.002
     cell: float = 0.004  # m, grid for connected patches
-    min_points: int = 15
+    min_points: int = 100  # lab D415 at 1280x720: a lying domino gives 770-1000 points, glare and tape
+    # edges 17-58 (2026-12-07); at 15 those blobs came out as extra dominoes
     ref_reach: float = 0.012  # m: a known domino this close to a patch's points is in it (a standing one's
     #   points are within ~15 mm of its centre; at 3 cm a domino knocked next to two others was split
     #   between them and never found: twin, 2026-11-29)
@@ -116,6 +117,9 @@ class DominoEstimator:
     # its base for a lean; False = only a current position (it fell somewhere else)
     refs: dict[str, tuple] = field(default_factory=dict)
     _prior: dict[str, tuple[np.ndarray, np.ndarray]] = field(default_factory=dict)
+    # this trial's start poses when they are not the task's own (a scattered task: lying anywhere in its
+    # regions); set by `start_at`, kept across `reset` until replaced
+    start: dict[str, tuple[np.ndarray, np.ndarray]] = field(default_factory=dict)
     _last: dict[str, np.ndarray] = field(default_factory=dict)
     last_table: tuple[float, float, float] | None = None
     last_detections: list[BoxDetection] = field(default_factory=list)
@@ -132,8 +136,17 @@ class DominoEstimator:
         self.radius, self.half_height = float(self.half[1]), float(self.half[2])
         self.max_width = float(task.scene.robot.max_gripper_width)
         self._prior = {o.name: (np.array(o.pose.pos, float), np.array(o.pose.quat, float)) for o in boxes}
-        self.refs = dict(self._prior)
+        self._prior.update({n: (p.copy(), q.copy()) for n, (p, q) in self.start.items() if n in self._prior})
+        # a lying start pose is not where the domino stands (refs' third field: base = False)
+        self.refs = {n: (p, q, tilt_of(q) < np.pi / 4) for n, (p, q) in self._prior.items()}
         self._last = {}
+
+    def start_at(self, poses: dict) -> None:
+        """Name what the camera sees from these start poses ({name: (pos, quat)}) instead of the task's
+        nominal ones. A scattered task (`SceneSpec.scatter`) starts the dominoes lying anywhere in its
+        regions, up to 15 cm from the nominal poses, beyond `max_match`: every name came out wrong or
+        missing. Call before `reset`; it holds for later resets until the next call."""
+        self.start = {n: (np.asarray(p, float).copy(), np.asarray(q, float).copy()) for n, (p, q) in poses.items()}
 
     # -- geometry --------------------------------------------------------------
 

@@ -152,7 +152,25 @@ def draw_placement(task: TaskSpec, seed: int) -> tuple[dict[str, float], dict[st
         qz = np.array([np.cos(dyaw / 2), 0.0, 0.0, np.sin(dyaw / 2)])
         quat = _quat_mul(qz, np.asarray(o.pose.quat, dtype=float))
         targets[o.name] = Placement(tuple(map(float, pos)), tuple(map(float, quat)), dyaw)
+    # a scattered task starts these objects lying anywhere in its regions; the sim draws them from a
+    # stream of its own ([seed, 3]) and puts them there instead of the jittered pose above
+    from skillforge.sim.scatter import draw_scatter
+
+    scattered, scat = draw_scatter(task, seed)
+    s.update(scat)
+    for name, (pos, quat) in scattered.items():
+        targets[name] = Placement(tuple(map(float, pos)), tuple(map(float, quat)), float(scat[f"scatter.{name}.yaw"]))
     return s, targets
+
+
+def start_estimator(estimator, poses: dict) -> None:
+    """Give an estimator (or the one inside a perception wrapper's `inner`) this trial's start poses,
+    if it takes them (`DominoEstimator.start_at`)."""
+    est = estimator
+    while est is not None and not hasattr(est, "start_at"):
+        est = getattr(est, "inner", None)
+    if est is not None:
+        est.start_at(poses)
 
 
 PHYSICAL_NOMINAL = {
@@ -386,6 +404,9 @@ class RealEnv:
     # -- contract ----------------------------------------------------------
 
     def reset(self, seed: int) -> Observation:
+        if self.estimator is not None and self.task.scene.scatter is not None:
+            _, targets = draw_placement(self.task, seed)  # the same draw `_Arm.reset` makes
+            start_estimator(self.estimator, {n: (t.pos, t.quat) for n, t in targets.items()})
         if self.estimator is not None:
             self.estimator.reset(self.task)  # `Operator.place` may call `measure()` before the wrapper resets it
         obs = self._env.reset(seed)
@@ -527,4 +548,5 @@ __all__ = [
     "RobotIO",
     "RobotState",
     "draw_placement",
+    "start_estimator",
 ]

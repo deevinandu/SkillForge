@@ -131,6 +131,47 @@ class TerminalLabeller:
         return Label(success=False, failure=tag, note=self.ask("note (optional): ").strip())
 
 
+
+def _rot(q) -> np.ndarray:
+    w, x, y, z = (float(v) for v in q)
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+                     [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+                     [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
+
+
+def _long_axis_deg(q) -> float:
+    """Direction of the object's own z (a domino's long side) on the table, degrees in (-90, 90]:
+    0 = straight away from the robot (+x), +90 = to the robot's left (+y). A lying domino's two ends
+    look alike, so it is modulo 180."""
+    a = _rot(q)[:, 2]
+    d = float(np.degrees(np.arctan2(a[1], a[0])))
+    return d - 180.0 if d > 90.0 else d + 180.0 if d <= -90.0 else d
+
+
+def describe_placement(t: Placement) -> str:
+    """How the object should sit, in words for the person placing it."""
+    up = np.abs(_rot(t.quat)[2, :])  # how vertical each of the object's own axes is
+    k = int(np.argmax(up))
+    if k == 2:  # standing (a can, an upright domino)
+        return f"turned {np.degrees(t.yaw_offset):+.0f} deg"
+    face = "FLAT (big face down)" if k == 0 else "ON ITS NARROW SIDE"
+    return (f"LYING {face}, long side pointing {_long_axis_deg(t.quat):+.0f} deg "
+            f"(0 = straight away from the robot, +90 = to the robot's left)")
+
+
+def lying_mismatch(t: Placement, est_quat, yaw_tol_deg: float = 20.0) -> str | None:
+    """For a target that lies down: what to fix if the measurement disagrees, else None."""
+    if np.abs(_rot(t.quat)[2, 2]) > np.cos(np.pi / 4):
+        return None  # the target stands: position check only, as before
+    if est_quat is None or np.abs(_rot(est_quat)[2, 2]) > np.cos(np.pi / 4):
+        return "the camera sees it standing: lay it down as asked"
+    d = _long_axis_deg(est_quat) - _long_axis_deg(t.quat)
+    d = (d + 90.0) % 180.0 - 90.0
+    if abs(d) > yaw_tol_deg:
+        return f"turn it {-d:+.0f} deg (counter-clockwise seen from above is +)"
+    return None
+
+
 class TerminalOperator:
     """Guides a person to place each object, checking the estimator's measurement of it.
 
@@ -145,8 +186,7 @@ class TerminalOperator:
 
     def place(self, seed: int, targets: dict[str, Placement], measure: Measure) -> None:
         for name, t in targets.items():
-            self.say(f"seed {seed}: place '{name}' at x={t.pos[0]:.3f} y={t.pos[1]:.3f} m, "
-                     f"turned {np.degrees(t.yaw_offset):+.0f} deg")
+            self.say(f"seed {seed}: place '{name}' at x={t.pos[0]:.3f} y={t.pos[1]:.3f} m, {describe_placement(t)}")
             while True:
                 if self.show is not None:
                     self.show(seed, targets)
@@ -160,6 +200,10 @@ class TerminalOperator:
                     self.say("the cameras cannot see it")
                     continue
                 err = np.asarray(est.pos[:2]) - np.asarray(t.pos[:2])
+                turn = lying_mismatch(t, est.quat)
+                if turn is not None:
+                    self.say(turn)
+                    continue
                 if np.linalg.norm(err) <= self.tolerance:
                     self.say(f"ok, {1e3 * np.linalg.norm(err):.0f} mm off")
                     break

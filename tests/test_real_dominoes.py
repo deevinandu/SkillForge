@@ -1,6 +1,7 @@
 """T7: lab perception for dominoes (real/dominoes.py), RealEnv's set-up/topple success, ToppleChain 0.4.1 (lab)."""
 
 import importlib.util
+import json
 from pathlib import Path
 
 import numpy as np
@@ -363,3 +364,49 @@ def test_topple_chain_lab_builds_and_topples_the_row_through_the_lab_camera(cam)
         if info.success or info.terminated:
             break
     assert info.success  # TRUE sim state: set up on the spots, then toppled in +x
+
+
+# -- scattered (lying) starts on the hardware runner -------------------------------------------
+
+
+def _free_task():
+    return TaskSpec.model_validate(json.loads(Path("tasks/franka_rebuild_fallen_dominoes_free.json").read_text()))
+
+
+def test_draw_placement_starts_scattered_dominoes_where_the_sim_does():
+    from skillforge.real.core import draw_placement
+    from skillforge.sim.scatter import draw_scatter
+
+    task = _free_task()
+    for seed in range(5):
+        _, targets = draw_placement(task, seed)
+        poses, _ = draw_scatter(task, seed)
+        for n, (pos, quat) in poses.items():
+            assert np.allclose(targets[n].pos, pos) and np.allclose(targets[n].quat, quat)
+
+
+def test_placement_prompt_describes_lying_dominoes_and_checks_their_direction():
+    from skillforge.real.core import Placement
+    from skillforge.real.runner import describe_placement, lying_mismatch
+    from skillforge.sim.scatter import rest_quat
+
+    o = _free_task().scene.object("domino_1")
+    flat = Placement((0.4, 0.1, 0.008), tuple(rest_quat(o, "flat", 0.0)), 0.0)
+    side = Placement((0.4, 0.1, 0.013), tuple(rest_quat(o, "side", 0.0)), 0.0)
+    assert "LYING FLAT" in describe_placement(flat) and "NARROW SIDE" in describe_placement(side)
+    assert "turned" in describe_placement(Placement((0.4, 0.1, 0.025), (1.0, 0.0, 0.0, 0.0), 0.1))
+    assert lying_mismatch(flat, flat.quat) is None
+    assert lying_mismatch(flat, (1.0, 0.0, 0.0, 0.0)).startswith("the camera sees it standing")
+    turned = Placement(flat.pos, tuple(rest_quat(o, "flat", 0.6)), 0.6)
+    assert "turn it" in lying_mismatch(turned, flat.quat)
+    assert lying_mismatch(turned, rest_quat(o, "flat", 0.6 + np.pi)) is None  # ends look alike
+
+
+def test_start_at_names_dominoes_from_the_trial_start_poses():
+    task = _free_task()
+    est = DominoEstimator()
+    est.start_at({"domino_1": (np.array([0.41, -0.10, 0.008]), np.array([0.7071, 0.0, 0.7071, 0.0]))})
+    est.reset(task)
+    p, _q, base = est.refs["domino_1"]
+    assert np.allclose(p[:2], [0.41, -0.10]) and base is False  # lying: not where it stands
+    assert est.refs["domino_2"][2] is True  # untouched names keep the task's standing pose

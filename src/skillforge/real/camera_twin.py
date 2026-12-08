@@ -173,6 +173,11 @@ class CameraTwinEnv:
     def reset(self, seed: int) -> Observation:
         obs = self.twin.reset(seed)
         self.frames.reseed(seed)
+        if self.task.scene.scatter is not None:  # name the dominoes from where this seed starts them
+            from .core import draw_placement, start_estimator
+
+            _, targets = draw_placement(self.task, seed)
+            start_estimator(self.table, {n: (t.pos, t.quat) for n, t in targets.items()})
         self.table.reset(self.task)
         self._t = float(obs.t)
         return self._view(obs)
