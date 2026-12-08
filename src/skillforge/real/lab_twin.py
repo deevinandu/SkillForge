@@ -39,12 +39,20 @@ FORCE_LIMIT = 20.0  # N, RealEnv's SafetyLimits.force
 
 
 class LabTwinEnv:
-    def __init__(self, task: TaskSpec, grip_delay: int = GRIP_DELAY, force_limit: float = FORCE_LIMIT, **kwargs):
+    def __init__(self, task: TaskSpec, grip_delay: int = GRIP_DELAY, force_limit: float = FORCE_LIMIT,
+                 grip_speed: float | None = None, width_period: int = 1, **kwargs):
+        """grip_speed: finger speed (m/s, the opening's rate of change) after the delay; None = as fast
+        as the sim's actuator (the original twin). width_period: the observed opening is refreshed every
+        this many steps (the lab's gripper state arrives every 0.3-0.4 s). See make_env_bashful."""
         from skillforge.sim.mujoco_env import MujocoEnv
 
         self.env = MujocoEnv(task, **kwargs)
         self.grip_delay = int(grip_delay)
         self.force_limit = float(force_limit)
+        self.grip_speed = None if grip_speed is None else float(grip_speed)
+        self.width_period = max(1, int(width_period))
+        self._dt = 1.0 / float(task.control_hz)
+        self._max_width = float(task.scene.robot.max_gripper_width)
         self._width = {o.name: 2 * float(o.size[0]) for o in task.scene.objects
                        if not o.fixed and o.shape == "cylinder"}
 
@@ -57,6 +65,10 @@ class LabTwinEnv:
         self._grip_q.append(float(action.gripper))
         out = copy.copy(action)
         out.gripper = self._grip_q[0]  # the command from `grip_delay` steps ago
+        if self.grip_speed is not None:  # the fingers' target opening moves at the real finger speed
+            step = self.grip_speed * self._dt / self._max_width
+            self._grip_now += float(np.clip(out.gripper - self._grip_now, -step, step))
+            out.gripper = self._grip_now
         return out
 
     # -- what the lab's perception reports -----------------------------------------------
@@ -85,6 +97,11 @@ class LabTwinEnv:
         out = copy.copy(obs)
         out.objects = objs
         out.contact_force = None
+        if self.width_period > 1:  # the observed opening is a stale sample, refreshed every width_period steps
+            if self._k % self.width_period == 0 or self._seen_width is None:
+                self._seen_width = float(obs.gripper_width)
+            out.gripper_width = self._seen_width
+        self._k += 1
         return out
 
     # -- SimEnv --------------------------------------------------------------------------
@@ -96,6 +113,8 @@ class LabTwinEnv:
         self._held: str | None = None
         self._offset = np.zeros(3)
         self._record: dict[str, np.ndarray] = {}
+        self._grip_now = 0.0
+        self._k, self._seen_width = 0, None
         return self._view(obs)
 
     def step(self, action: Action) -> tuple[Observation, StepInfo]:
@@ -110,3 +129,17 @@ class LabTwinEnv:
 
 def make_env(task: TaskSpec, **kwargs) -> LabTwinEnv:
     return LabTwinEnv(task, **kwargs)
+
+
+# The new lab arm (control PC iam-bashful), fitted from its 2026-11-30 trial log
+# (runs/real/20261130-120747-hw-franka_setup_domino_chain_lab): after a close command the fingers
+# start moving ~0.3 s later, then close at ~35-40 mm/s (80 -> 23 mm in ~1.6 s:
+# frankapy goto_gripper(0, grasp=True, force=20) at the default speed); the reported opening
+# changes every 0.3-0.4 s (7 steps). The original twin closes 80 -> 0 mm in ~0.15 s after 0.5 s.
+# Fitted on the sim (its finger actuator adds its own lag): 4 steps + 39 mm/s matched the log to 2.8 mm rms.
+BASHFUL_GRIP = {"grip_delay": 4, "grip_speed": 0.039, "width_period": 7}  # 2.8 mm rms vs the log
+
+
+def make_env_bashful(task: TaskSpec, **kwargs) -> LabTwinEnv:
+    """The lab twin with the new arm's measured gripper (BASHFUL_GRIP)."""
+    return LabTwinEnv(task, **{**BASHFUL_GRIP, **kwargs})

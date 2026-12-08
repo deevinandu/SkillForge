@@ -109,3 +109,24 @@ def test_knocked_cans_are_seen_lying_with_their_axis_and_walls_are_not_cans():
                 assert cos > np.cos(np.radians(20))
     finally:
         env.close()
+
+
+def test_the_new_arm_camera_twin_renders_at_the_trial_resolution_with_its_principal_point():
+    from skillforge.sim import default_mujoco_gl
+
+    default_mujoco_gl()
+    pytest.importorskip("mujoco")
+    from skillforge.real.camera_twin import BASHFUL_PRINCIPAL, CAMERA, make_env_bashful
+
+    task = Path(__file__).resolve().parents[1] / "tasks" / "franka_rebuild_fallen_dominoes_lab.json"
+    e = make_env_bashful(TaskSpec.model_validate_json(task.read_text()))
+    try:
+        e.reset(0)
+        f = e.frames.capture(CAMERA)
+        if f is None:
+            pytest.skip("no GL backend for offscreen rendering")
+        assert f.depth.shape == (720, 1280) and e.pose_source == "calibration"
+        assert np.allclose(f.K[:2, 2], BASHFUL_PRINCIPAL)
+        assert f.T_world_cam[2, 3] == pytest.approx(0.5163, abs=1e-3)  # the table-height-corrected calibration
+    finally:
+        e.close()

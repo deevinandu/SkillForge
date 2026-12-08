@@ -75,3 +75,30 @@ def test_the_held_can_is_booked_from_the_grasp_and_hangs_lower_in_the_fingers():
     b = booked[carry, 2] - ee[carry, 2]
     np.testing.assert_allclose(b, b[0], atol=1e-9)  # booked: fixed to the hand from the grasp on
     assert np.mean(b - (true[carry, 2] - ee[carry, 2])) > 0.002  # ... and higher than the can really is
+
+
+LAB_CELL = Path(__file__).resolve().parents[1] / "tasks" / "franka_rebuild_fallen_dominoes_lab.json"
+
+
+def test_the_new_arm_gripper_closes_at_its_measured_speed():
+    """BASHFUL_GRIP: fitted to the new arm's 2026-11-30 log (80 -> 23 mm in ~1.6 s after ~0.3 s)."""
+    from skillforge.real.lab_twin import make_env_bashful
+
+    env = make_env_bashful(TaskSpec.model_validate(json.loads(LAB_CELL.read_text())))
+    obs = env.reset(0)
+    hold = Action(mode="ee", ee_pos=obs.ee_pos.copy(), ee_quat=obs.ee_quat.copy(), gripper=1.0)
+    w = [env.step(hold)[0].gripper_width for _ in range(40)]
+    env.close()
+    assert w[5] > 0.074  # 0.3 s: barely started
+    assert 0.050 < w[17] < 0.070  # 0.9 s: about 57 mm on the arm
+    assert 0.015 < w[33] < 0.040  # 1.7 s: about 23 mm on the arm (a sample up to 7 steps old)
+    changes = sum(abs(a - b) > 1e-6 for a, b in zip(w, w[1:]))  # noqa: B905
+    assert changes <= len(w) // 7 + 1  # the reported width is a sample refreshed every 7 steps
+
+
+def test_the_lab_cell_task_has_the_measured_shelves():
+    t = TaskSpec.model_validate(json.loads(LAB_CELL.read_text()))
+    tops = {f.name: f.center[2] + f.half_extents[2] for f in t.scene.fixtures}
+    assert tops["shelf_1"] == pytest.approx(0.145) and tops["shelf_3"] == pytest.approx(0.542)
+    assert tops["shelf_left"] == pytest.approx(0.125)
+    assert all(o.size[0] == pytest.approx(0.0081) for o in t.scene.objects if not o.fixed)

@@ -76,7 +76,8 @@ class PosedSimCamera(SimFrameSource):
     (at `size`): the renderer's camera is placed exactly there, roll included."""
 
     def __init__(self, env, T_world_cam: np.ndarray, *, name: str = CAMERA, fy: float = D415_FY,
-                 size: tuple[int, int] = D415_SIZE, depth_noise: float = DEPTH_NOISE, **kw):
+                 size: tuple[int, int] = D415_SIZE, depth_noise: float = DEPTH_NOISE,
+                 principal: tuple[float, float] | None = None, **kw):
         from skillforge.perception.frames import VirtualCamera
 
         self.T = np.asarray(T_world_cam, float)
@@ -84,6 +85,9 @@ class PosedSimCamera(SimFrameSource):
         super().__init__(env, size=size, virtual=(VirtualCamera(name, (0.5, 0.0, 0.0), 1.0, 180.0, -45.0),),
                          depth_noise=depth_noise, **kw)
         self.name = name
+        self.principal = principal  # (cx, cy) pixels; None = the image centre
+        g = env.model.vis.global_  # MuJoCo's offscreen buffer is 640x480 unless the model asks for more
+        g.offwidth, g.offheight = max(int(g.offwidth), int(size[1])), max(int(g.offheight), int(size[0]))
 
     def capture(self, camera: str) -> CameraFrame | None:
         if camera != self.name:
@@ -100,12 +104,15 @@ class PosedSimCamera(SimFrameSource):
             eye.pos[:] = p
             eye.forward[:] = R[:, 2]
             eye.up[:] = -R[:, 1]
-            top = eye.frustum_near * np.tan(np.radians(self.fovy) / 2)
-            eye.frustum_top, eye.frustum_bottom = top, -top
-            eye.frustum_width = top * w / h
-            eye.frustum_center = 0.0
+            f = (h / 2) / np.tan(np.radians(self.fovy) / 2)
+            cx, cy = self.principal if self.principal is not None else (w / 2, h / 2)
+            near = eye.frustum_near  # an off-centre principal point: an asymmetric frustum
+            eye.frustum_top, eye.frustum_bottom = near * cy / f, -near * (h - cy) / f
+            eye.frustum_width = near * (w / 2) / f
+            eye.frustum_center = near * (w / 2 - cx) / f
         f = (h / 2) / np.tan(np.radians(self.fovy) / 2)
-        K = np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1.0]])
+        cx, cy = self.principal if self.principal is not None else (w / 2, h / 2)
+        K = np.array([[f, 0, cx], [0, f, cy], [0, 0, 1.0]])
         rgb = r.render().copy()
         r.enable_depth_rendering()
         depth = r.render().astype(np.float32)
@@ -126,7 +133,8 @@ class CameraTwinEnv:
     """`contracts.SimEnv`: `LabTwinEnv`, with object poses replaced by the lab perception's estimates."""
 
     def __init__(self, task: TaskSpec, *, extrinsics: str | Path | None = None, depth_noise: float = DEPTH_NOISE,
-                 table_kw: dict | None = None, **twin_kw):
+                 table_kw: dict | None = None, fy: float = D415_FY, size: tuple[int, int] = D415_SIZE,
+                 principal: tuple[float, float] | None = None, **twin_kw):
         from .background import TablePerception
         from .cans import IdenticalCylinderEstimator
         from .lab_twin import LabTwinEnv
@@ -134,7 +142,8 @@ class CameraTwinEnv:
         self.twin = LabTwinEnv(task, **twin_kw)
         self.task = task
         self.T, self.pose_source = lab_camera_pose(extrinsics)
-        self.frames = PosedSimCamera(self._mujoco(), self.T, depth_noise=depth_noise)
+        self.frames = PosedSimCamera(self._mujoco(), self.T, fy=fy, size=size, depth_noise=depth_noise,
+                                     principal=principal)
         self._t = 0.0
         from .dominoes import DominoEstimator, DominoTablePerception, identical_boxes
 
@@ -204,3 +213,20 @@ class CameraTwinEnv:
 
 def make_env(task: TaskSpec, **kwargs) -> CameraTwinEnv:
     return CameraTwinEnv(task, **kwargs)
+
+
+# The new lab arm's camera: the D415 on its wall mount, hand-eye calibrated 2026-11-30 (21 pairs,
+# 1.76 mm rms; probe 2026-12-07: arm vs camera within -4..+9 mm in x, +1..+4 mm in y), in the repo
+# so a laptop gets it. Trials stream 1280x720 (fx 913.0, fy 912.0, cx 656.8, cy 369.8).
+BASHFUL_EXTRINSICS = "results/2026-12-07-domino-lab/lab_camera/T_world_cam.json"
+BASHFUL_FY, BASHFUL_SIZE, BASHFUL_PRINCIPAL = 912.0, (720, 1280), (656.8, 369.8)
+
+
+def make_env_bashful(task: TaskSpec, **kwargs) -> CameraTwinEnv:
+    """The camera twin of the new arm: its calibrated camera at the trial resolution, on the lab twin
+    with its measured gripper (`lab_twin.BASHFUL_GRIP`)."""
+    from .lab_twin import BASHFUL_GRIP
+
+    kw = {"extrinsics": BASHFUL_EXTRINSICS, "fy": BASHFUL_FY, "size": BASHFUL_SIZE, "principal": BASHFUL_PRINCIPAL,
+          **BASHFUL_GRIP}
+    return CameraTwinEnv(task, **{**kw, **kwargs})
