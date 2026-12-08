@@ -1,7 +1,7 @@
 # Lying dominoes on the new lab arm: state on 2026-12-07 and what to do next
 
 Branch `track/domino-lab`. Read this whole page before changing anything. Two jobs:
-**A. tonight, on a laptop:** build a perception lesson library for the domino estimator (option 2).
+**A0 + A. tonight, on a laptop:** the skill forge on the corrected twin (A0, start it first), and a perception lesson library for the domino estimator (A, option 2).
 **B. tomorrow morning, in the lab:** one real trial, with `hardware_run.sh`.
 
 ## What is true now (measured, not assumed)
@@ -30,10 +30,36 @@ equal to the right one's.
 
 Skill status: `four_dominoes_v0.0.3` (Malavika's best, 42/50 in the plain sim) gets **0/10** on
 `lab_twin:make_env_bashful` (5 grasp misses: it lifts before this arm's slow fingers close; 2
-left-shelf and 1 right-shelf collisions; 2 hand-domino). On the lab PC an overnight forge on the
-corrected twin (`runs/forge_queue.sh`: 5 agent rounds on the lab-cell twin, then 3 on the camera
-twin from its best version) writes `runs/forge_lab_cell/` and `runs/forge_camera_cell/` (gitignored,
-on the lab PC only). Its failure notes start from `FAILURE_NOTES_seed.md`.
+left-shelf and 1 right-shelf collisions; 2 hand-domino). It is NOT fit for the arm. The skill forge
+on the corrected twin (job A0 below) has to fix that; the perception library (job A) does not, it
+only makes the camera's estimates better. The lab PC is switched off overnight: both jobs run on
+the laptop.
+
+## A0. Skill forge on the corrected twin (laptop, start this FIRST, it runs for hours)
+
+```bash
+ENV=lab ROUNDS=6 results/2026-12-07-domino-lab/run_forge.sh > runs/forge_lab_cell.log 2>&1 &
+```
+5 agent rounds on `lab_twin:make_env_bashful` from `four_dominoes_v0.0.3`, failure notes on
+(`FAILURE_NOTES_seed.md` -> `runs/forge_lab_cell/FAILURE_NOTES.md`, the agent reads and extends
+them), output `runs/forge_lab_cell/` (gitignored). `SKILLFORGE_SANDBOX_WORKERS` = parallel
+evaluations (default 8; lower it on a small laptop). Uses the Claude Code login (`claude -p ok`
+must answer). Progress: `grep '^round' runs/forge_lab_cell/forge/*/history.json` or the log.
+Optional afterwards, slower: `ENV=camera ROUNDS=4 TIMEOUT=6000 SEED=<best skill.py:Scratch> ...run_forge.sh`.
+
+When it stops, put the best version in the repo so the lab PC gets it (`runs/` is not in git):
+```bash
+.venv/bin/python - <<'PY'
+from skillforge.agents import SkillLibrary
+lib = SkillLibrary("runs/forge_lab_cell/library"); t = "franka_rebuild_fallen_dominoes_lab"
+src, rep = lib.best(t); print(src.version, rep.success_rate, f"{lib._dir(t, src.version)}/skill.py")
+PY
+mkdir -p results/2026-12-07-domino-lab/skills
+cp <that skill.py> results/2026-12-07-domino-lab/skills/lab_cell_<version>.py
+git add results/2026-12-07-domino-lab/skills && git commit -m "lab-cell skill <version>: <rate> on the corrected lab twin" && git push
+```
+Only worth taking to the arm if it clearly beats 0/10 on the corrected lab twin. Add a line with
+its score and main failures to this README.
 
 ## A. Perception lesson library (laptop)
 
@@ -67,18 +93,17 @@ error, not task success.
 
 ## B. Tomorrow morning in the lab
 
-B0. On the lab PC: `cd ~/Echo_Project/SkillForge && git pull` (gets the laptop's estimator changes;
-the overnight forge results are already there). Check the overnight run: `cat runs/forge_queue.log`,
-`tail runs/forge_lab_cell/forge.log`. Pick the skill: by default the script takes the best version
-in `runs/forge_lab_cell/library`.
+B0. On the lab PC: `cd ~/Echo_Project/SkillForge && git pull` (gets the laptop's skill in
+`results/2026-12-07-domino-lab/skills/` and any estimator changes). The lab PC's `.venv` already
+exists.
 
 B1. Desk: unlock the arm (blue). Desk is reached from the lab PC with `ssh -X student@iam-bashful`
 then `google-chrome --disable-gpu https://172.16.0.2`.
 
 B2. One command:
 ```bash
-results/2026-12-07-domino-lab/hardware_run.sh "<your name>"            # best overnight skill, seed 0
-results/2026-12-07-domino-lab/hardware_run.sh "<your name>" path/skill.py:Scratch 1   # another skill / seed
+results/2026-12-07-domino-lab/hardware_run.sh "<your name>" results/2026-12-07-domino-lab/skills/lab_cell_<version>.py:Scratch     # seed 0
+results/2026-12-07-domino-lab/hardware_run.sh "<your name>" results/2026-12-07-domino-lab/skills/lab_cell_<version>.py:Scratch 1   # seed 1
 ```
 It checks franka-interface (starts the stack if needed), registers the skill on the lab-cell twin
 (bar `MIN_LOWER`, default 0.25), asks you to approve it, dry-runs it, homes the arm, starts the
@@ -89,6 +114,5 @@ bridge and runs one trial at 0.05 m/s. The runner then asks you to lay each domi
 B3. Watch the left shelf (12.5 cm, close to the left start area) and right shelf 2. Ctrl-C the
 script before pressing the e-stop. Keep the session folder (`runs/real/<time>-hw-...`).
 
-If the overnight forge produced nothing better than 0.0.3 on the lab-cell twin, do not take 0.0.3 to
-the arm: it lifts before this gripper closes. Run the forge again (`run_forge.sh`) or fix the grasp
-wait by hand first.
+If the forge produced nothing clearly better than 0.0.3's 0/10 on the lab-cell twin, do not go to
+the arm: 0.0.3 lifts before this gripper closes. Run the forge longer or fix the grasp wait by hand first.

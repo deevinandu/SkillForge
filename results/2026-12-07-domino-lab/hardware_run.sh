@@ -4,8 +4,8 @@
 #   results/2026-12-07-domino-lab/hardware_run.sh "<your name>" [SKILL_FILE.py:Class] [SEED]
 #
 # Before: control box on, arm unlocked and BLUE (Desk), control PC on, someone at the e-stop.
-# Default skill: the best version of the overnight lab-cell forge (runs/forge_lab_cell/library);
-# give a path to use another one. SEED (default 0) picks the start layout; the runner tells you
+# Skill: the laptop's forge result in results/2026-12-07-domino-lab/skills/ (see README A0); without a path
+# it falls back to the best version in runs/forge_lab_cell/library, if this machine ran the forge. SEED (default 0) picks the start layout; the runner tells you
 # where to lay each domino and checks it with the camera.
 #
 # Steps (each stops the script if it fails):
