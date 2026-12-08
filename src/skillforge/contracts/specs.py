@@ -385,6 +385,13 @@ class ObjectToppled(Spec):
     - `restood`: it must have fallen (tilt >= `min_tilt`) and then stood upright again (tilt
       <= 0.15 rad) earlier in the episode: for "rebuild the fallen chain and topple it again",
       where the start already looks toppled. The env tracks it on true poses.
+    - `from_region`: it must have fallen from its set-up place, after the whole set-up was done:
+      its current fall (the last time its tilt rose above 0.15 rad) began after the latest step at
+      which EVERY object of this task's `object_toppled` leaves with a `from_region` stood upright
+      (tilt <= 0.15 rad) with its centre inside its own `from_region`, none touched by the
+      gripper. E.g. "set the dominoes up on their spots, then topple the row": a domino knocked
+      over while the row was still being built does not count unless the row is rebuilt (every
+      domino standing on its spot again) before it falls. The env tracks it on true poses.
     A domino leaning on the next one counts: a chain rarely ends up flat."""
 
     kind: Literal["object_toppled"] = "object_toppled"
@@ -394,6 +401,7 @@ class ObjectToppled(Spec):
     dir_tol: float = Field(0.8, gt=0, le=3.1416, description="radians")
     region: str | None = None
     restood: bool = False
+    from_region: str | None = None
 
     @model_validator(mode="after")
     def _direction(self) -> ObjectToppled:
@@ -485,6 +493,8 @@ class TaskSpec(Spec):
                     self.scene.object(c.support)
                 if isinstance(c, ObjectToppled) and c.region is not None:
                     self.scene.region(c.region)
+                if isinstance(c, ObjectToppled) and c.from_region is not None:
+                    self.scene.region(c.from_region)
                 if isinstance(c, ObjectHung):
                     sup = self.scene.object(c.support)
                     if not (sup.fixed and sup.shape == "cylinder"):

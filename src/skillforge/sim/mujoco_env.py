@@ -68,6 +68,7 @@ from .scatter import draw_scatter, free_spot, rest_height, rest_quat  # noqa: E4
 from .success import (  # noqa: E402
     ContactState,
     RestandTracker,
+    SetupTracker,
     hold_steps,
     is_success,
     resting_half_height,
@@ -452,6 +453,7 @@ class MujocoEnv:
         self._ejected: set[str] = set()
         self._toppled_seen: set[str] = set()
         self._restand = RestandTracker(self.task)
+        self._setup = SetupTracker(self.task)
         self._n_warn = self._warnings()
         self._rec = self._robot_env_contacts()
         self._start = self._true_obj_pos()
@@ -486,8 +488,11 @@ class MujocoEnv:
         pos = self._true_obj_pos()
         quats = self._true_obj_quat()
         events += self._restand.update(quats)
+        if self._setup.leaves:
+            events += self._setup.update(pos, quats, {n for n in self._setup.leaves if self._fingers_touch(n)})
         now = not self._unstable_seen and is_success(
             self.task, pos, self._start, colors=self._colors, quats=quats, restood=self._restand.restood,
+            after_setup=self._setup.after_setup,
             contacts=self._contact_state() if self._need_contacts else None,
         )
         self._streak = self._streak + 1 if now else 0

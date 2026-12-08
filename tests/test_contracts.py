@@ -203,6 +203,18 @@ def test_toppled_and_disturbances_roundtrip(stub_task):
     a, b = t.scene.disturbances
     assert isinstance(a, Disturbance) and a.count == 1 and a.prob == 1.0 and a.target == "random"
     assert b.kind == "knock" and b.knock_dir == (1.0, 0.0)
+    assert leaves[0].from_region is None
+
+
+def test_toppled_from_region_roundtrip(stub_task):
+    from skillforge.contracts import success_conditions
+
+    d = _dominoes(stub_task)
+    for c in d["success"]["conditions"]:
+        c["from_region"] = "lane"
+    t = TaskSpec.model_validate(d)
+    assert TaskSpec.model_validate_json(t.model_dump_json()) == t
+    assert all(c.from_region == "lane" for c in success_conditions(t.success))
 
 
 def test_disturbances_default_off(stub_task):
@@ -213,6 +225,7 @@ def test_disturbances_default_off(stub_task):
     "change, match",
     [
         (lambda d: d["success"]["conditions"][0].update(region="nowhere"), "nowhere"),
+        (lambda d: d["success"]["conditions"][0].update(from_region="nospot"), "nospot"),
         (lambda d: d["success"]["conditions"][0].update(object="ghost"), "ghost"),
         (lambda d: d["success"]["conditions"][0].update(direction=[0, 0]), "direction"),
         (lambda d: d["success"]["conditions"][0].update(min_tilt=0), "min_tilt"),

@@ -61,3 +61,60 @@ def test_leaf_specs_unchanged(stub_task):
     assert is_success(stub_task, p, p)
     with pytest.raises(KeyError):
         is_success(_task(stub_task, ON), p, p)  # the env must report every object the spec names
+
+
+def _row(stub_task) -> TaskSpec:
+    """Two dominoes ('a', 'b') with spots, success = both toppled +x from their spots."""
+    d = json.loads(stub_task.model_dump_json())
+    box = {**d["scene"]["objects"][0], "shape": "box", "size": [0.008, 0.0128, 0.025]}
+    d["scene"]["objects"] = [{**box, "name": n} for n in ("a", "b")]
+    d["scene"]["regions"] = d["scene"].get("regions", []) + [
+        {"name": f"spot_{n}", "center": [x, 0.0, 0.025], "half_extents": [0.004, 0.004, 0.004]}
+        for n, x in (("a", 0.44), ("b", 0.474))]
+    d["success"] = {"kind": "all_of", "conditions": [
+        {"kind": "object_toppled", "object": n, "direction": [1.0, 0.0], "from_region": f"spot_{n}"} for n in ("a", "b")]}
+    return TaskSpec.model_validate(d)
+
+
+UP = np.array([1.0, 0.0, 0.0, 0.0])
+DOWN_X = np.array([np.cos(0.7), 0.0, np.sin(0.7), 0.0])  # 1.4 rad about +y: top went to +x
+SPOT = {"a": np.array([0.44, 0.0, 0.025]), "b": np.array([0.474, 0.0, 0.025])}
+AWAY = {"a": np.array([0.40, 0.10, 0.025]), "b": np.array([0.47, 0.10, 0.025])}
+
+
+def test_toppled_from_region(stub_task):
+    from skillforge.sim.success import SetupTracker
+
+    t = _row(stub_task)
+    fallen = {"a": DOWN_X, "b": DOWN_X}
+
+    # knocked over before the row was ever set up: does not count
+    tr = SetupTracker(t)
+    tr.update(AWAY, {"a": UP, "b": UP})
+    tr.update(SPOT, {"a": UP, "b": DOWN_X})  # b fell while a was being placed
+    tr.update(SPOT, fallen)
+    assert not is_success(t, SPOT, SPOT, quats=fallen, after_setup=tr.after_setup)
+
+    # set up (both upright on their spots, untouched), then toppled: counts
+    tr = SetupTracker(t)
+    assert tr.update(SPOT, {"a": UP, "b": UP}) == ["set_up"]
+    tr.update(SPOT, {"a": DOWN_X, "b": UP})
+    tr.update(SPOT, fallen)
+    assert is_success(t, SPOT, SPOT, quats=fallen, after_setup=tr.after_setup)
+
+    # the gripper still touching one: not set up yet; b knocked over on release does not count
+    tr = SetupTracker(t)
+    assert tr.update(SPOT, {"a": UP, "b": UP}, touched={"b"}) == []
+    tr.update(SPOT, {"a": UP, "b": DOWN_X})
+    tr.update(SPOT, fallen)
+    assert not is_success(t, SPOT, SPOT, quats=fallen, after_setup=tr.after_setup)
+
+    # knocked over early, stood back up on its spot, then the row toppled: counts
+    tr = SetupTracker(t)
+    tr.update(SPOT, {"a": UP, "b": DOWN_X})
+    tr.update(SPOT, {"a": UP, "b": UP})
+    tr.update(SPOT, fallen)
+    assert is_success(t, SPOT, SPOT, quats=fallen, after_setup=tr.after_setup)
+
+    with pytest.raises(ValueError, match="after_setup"):
+        is_success(t, SPOT, SPOT, quats=fallen)
