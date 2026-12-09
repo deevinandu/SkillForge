@@ -764,7 +764,8 @@ class DominoTablePerception(TablePerception):
         self.tip_tol, self.grip_margin, self.yaw_tol = tip_tol, grip_margin, yaw_tol
         self.moved_down, self.down = 0.02, 0.9  # m, rad: see _apply
         self.hand_clear = 0.055  # m: see _hidden_by_hand
-        self.settle = 5  # width readings within 1 mm before a new hold is booked: see _holding
+        self.settle = 10  # width readings within 1 mm before a new hold is booked (> the twin's 7-step
+        # and the arm's 0.3-0.4 s width refresh, so one held reading cannot look steady): see _holding
         self._camera_pos: np.ndarray | None = None
         self.base: dict[str, np.ndarray] = {}  # name -> where it last stood upright (its base for a lean)
         self._grasp_q: tuple[np.ndarray, np.ndarray] | None = None  # (hand, domino) orientation at the grasp

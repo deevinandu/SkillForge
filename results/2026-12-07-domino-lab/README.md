@@ -14,6 +14,8 @@ Branch `track/domino-lab`. Read this whole page before changing anything. Two jo
 - 2026-12-09 fix in `DominoTablePerception._holding`: a hold is booked only once the finger width has stopped inside the domino-width band; before, every close (also on air) booked one as the fingers passed 20-30 mm, the slipped domino's record rode up with the hand, and the skill grasped air 11-43 cm above it. On the real arm the width reading refreshes every 0.3-0.4 s, so a stale reading can still look "stopped": watch the first close.
   After the fix, camera twin seeds 0-9: still 0/10 (collision 9, grasp_slip 1): the fix removes the grasping-at-air loop, not the first slip.
 
+**Cans:** the can pyramid is set up for this arm too: `results/2026-12-09-cans-bashful/README.md` (lab twin 48/50, camera twin 23/30, one command).
+
 **Tonight, on the lab PC (that is all):**
 ```bash
 cd ~/Echo_Project/SkillForge && git checkout track/domino-lab && git pull

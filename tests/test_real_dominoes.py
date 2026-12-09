@@ -258,6 +258,7 @@ def test_a_held_domino_turns_with_the_hand():
     p = tp.pos["domino_1"].copy()
     down = np.array([0.0, 1.0, 0.0, 0.0])  # hand pointing down
     grasp = _obs(ee=p, width=0.0207, quat=down)
+    tp.estimate(None, _obs(ee=p, width=0.08, quat=down))  # open over it
     for _ in range(tp.settle):  # the fingers stop on the domino
         tp.estimate(None, grasp)
     assert tp.held == "domino_1"

@@ -207,6 +207,8 @@ class TablePerception:
         self.n_measures = 0
         self._pending: tuple | None = None  # (version at capture, detections, hand at capture)
         self._ee_hist: deque = deque(maxlen=self.grasp_window)  # recent hand positions
+        self._width_hist: deque = deque(maxlen=self.grasp_window)  # recent finger widths: see _grasped
+        self._held_steps = 0  # steps since the current hold was booked
         self._candidate: dict[str, np.ndarray] = {}  # name -> a far detection seen once (confirm next time)
 
     def reset(self, task: TaskSpec) -> None:
@@ -312,6 +314,14 @@ class TablePerception:
 
     # -- PoseEstimator ---------------------------------------------------------------
 
+    def _grasped(self) -> bool:
+        """A NEW hold needs fingers that CAME DOWN (5 mm within the window) and are not opening.
+        The slow gripper passes through the holding band when it opens after a release: that booked
+        the can just let go, which then rode up with the hand, and the skill went back to grasp it
+        in the air (camera twin, new lab arm, 2026-12-09: 0/20 runs)."""
+        w = self._width_hist
+        return len(w) >= 2 and max(w) - w[-1] >= 0.005 and w[-1] <= w[-2] + 0.0005
+
     def _holding(self, obs) -> bool:
         d = 2 * float(getattr(self.inner, "radius", 0.0) or 0.0)
         return d > 0 and self.empty < float(obs.gripper_width) < d + self.slack
@@ -322,8 +332,9 @@ class TablePerception:
         if obs is not None and self.pos:
             ee = np.asarray(obs.ee_pos, dtype=float)
             self._ee_hist.append(ee.copy())
+            self._width_hist.append(float(obs.gripper_width))
             holding = self._holding(obs)
-            if holding and self.held is None:  # just closed on something: the nearest can within reach
+            if holding and self.held is None and self._grasped():  # just closed on something: the nearest can within reach
                 at = min(self._ee_hist, key=lambda e: float(e[2]))  # the hand at the grasp (see the docstring)
                 n, p = min(self.pos.items(), key=lambda kv: float(np.linalg.norm(kv[1] - at)))
                 if np.linalg.norm(p - at) < self.hold_radius:
@@ -333,9 +344,17 @@ class TablePerception:
                 if float(obs.gripper_width) <= self.empty:  # collapsed: it slipped out
                     self.dropped.add(self.held)
                     self.events.append(f"perception:slip:{self.held}")
+                else:  # let go: it stays where the hand was lowest, not where the width reading said so
+                    # (the slow opening reads 'holding' for 1-2 s; the hand had lifted the record 5.6 cm
+                    # by then and the skill went back to grasp the can in the air: camera twin, new
+                    # lab arm, 2026-12-09)
+                    since = list(self._ee_hist)[-max(1, min(self._held_steps, len(self._ee_hist))):]
+                    at = min(since, key=lambda e: float(e[2]))  # since the grasp only
+                    self.pos[self.held] = at + self.offset
                 self.held = None
                 self.version += 1
                 self.due = True
+            self._held_steps = self._held_steps + 1 if self.held is not None else 0
             if self.held is not None:
                 self.pos[self.held] = ee + self.offset
             # apply a finished measurement, unless the scene changed since its frame

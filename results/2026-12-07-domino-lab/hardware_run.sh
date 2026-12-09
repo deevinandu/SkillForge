@@ -18,8 +18,10 @@
 set -euo pipefail
 NAME=${1:?usage: $0 "<your name>" [SKILL_FILE.py:Class] [SEED]}
 REPO=$(cd "$(dirname "$0")/../.." && pwd); cd "$REPO"
-TASK=tasks/franka_rebuild_fallen_dominoes_lab.json
-TASK_ID=franka_rebuild_fallen_dominoes_lab
+# TASK=tasks/franka_stack_can_pyramid_bashful.json PLACEMENT=--free-placement for the can pyramid (README)
+TASK=${TASK:-tasks/franka_rebuild_fallen_dominoes_lab.json}
+TASK_ID=$(basename "$TASK" .json)
+PLACEMENT=${PLACEMENT:-}
 EXTRINSICS=results/2026-12-07-domino-lab/lab_camera/T_world_cam.json  # new mount, table-height corrected
 FRANKAPY=$HOME/Documents/frankapy
 SEED=${3:-0}; SPEED=${SPEED:-0.05}; MIN_LOWER=${MIN_LOWER:-0.25}; PORT=8765
@@ -40,12 +42,13 @@ fi
 echo "== 2. skill"
 SKILL=${2:-}
 if [[ -z $SKILL ]]; then
-    SKILL=$("$PY" - <<'PY'
+    SKILL=$("$PY" - "$TASK_ID" <<'PY'
+import sys
 from skillforge.agents import SkillLibrary
 lib = SkillLibrary("runs/forge_lab_cell/library")
 try:
-    src, rep = lib.best("franka_rebuild_fallen_dominoes_lab")
-    print(f"{lib._dir('franka_rebuild_fallen_dominoes_lab', src.version)}/skill.py:{src.entrypoint}")
+    src, rep = lib.best(sys.argv[1])
+    print(f"{lib._dir(sys.argv[1], src.version)}/skill.py:{src.entrypoint}")
 except Exception:
     print("")
 PY
@@ -76,7 +79,7 @@ echo "== 4. dry run (sim, the arm's safety layer), seeds 0-2"
 "$PY" -m skillforge.real run "$TASK" --skill "$VERSION" --dry-run --seeds 0-2
 
 echo "== 5. real trial, seed $SEED, speed $SPEED m/s"
-read -r -p "REAL ARM. Arm blue, table clear except the 4 dominoes, someone at the e-stop? [y/N] " ok
+read -r -p "REAL ARM. Arm blue, table clear except the task's objects, someone at the e-stop? [y/N] " ok
 [[ $ok == [yY] ]] || { echo "aborted"; exit 1; }
 pgrep -f frankapy_bridge_server.py >/dev/null && { echo "a bridge is already running: stop it first" >&2; exit 1; }
 ./reset.sh  # home the arm, open the gripper
@@ -93,4 +96,4 @@ for _ in $(seq 120); do
 done
 grep -q "bridge listening" "$log" || { echo "bridge not up after 120 s" >&2; tail -20 "$log" >&2; exit 1; }
 "$PY" -m skillforge.real run "$TASK" --skill "$VERSION" --seeds "$SEED-$SEED" \
-    --extrinsics "$EXTRINSICS" --port "$PORT" --speed "$SPEED" --critic none
+    --extrinsics "$EXTRINSICS" --port "$PORT" --speed "$SPEED" --critic none ${PLACEMENT:+"$PLACEMENT"}

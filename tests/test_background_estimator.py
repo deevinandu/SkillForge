@@ -303,3 +303,36 @@ def test_a_knocked_can_away_from_the_arm_still_moves():
     t.estimate([], obs_w(*HIGH_OPEN))
     out = t.estimate([], obs_w(*HIGH_OPEN))
     np.testing.assert_allclose(out["b"].pos, [0.60, -0.25, 0.042])
+
+
+def test_opening_after_a_release_does_not_pick_the_can_up_again():
+    """Camera twin, new lab arm (2026-12-09): the fingers opening past the can's width after a
+    release booked the can again; its record rode up with the hand and the skill grasped air."""
+    t = table([(0.40, 0.0, 0.042, 0), (0.50, 0.0, 0.042, 0)])
+    t.estimate([], obs_w([0.40, 0.0, 0.30], 0.075))
+    t.estimate([], obs_w([0.40, 0.0, 0.056], 0.075))
+    t.estimate([], obs_w([0.40, 0.0, 0.056], 0.049))  # grasp a
+    assert t.held == "a"
+    t.estimate([], obs_w([0.45, 0.10, 0.10], 0.049))  # carried
+    t.estimate([], obs_w([0.45, 0.10, 0.056], 0.049))  # put down
+    for z, w in ((0.06, 0.052), (0.07, 0.052), (0.09, 0.055), (0.12, 0.063), (0.15, 0.075)):  # opening
+        out = t.estimate([], obs_w([0.45, 0.10, z], w))
+        assert t.held != "b"
+    assert t.held is None and out["a"].pos[2] < 0.05
+    for w in (0.070, 0.062, 0.054, 0.052):  # the fingers open past 5.6 cm and come back to 5.2: not a grasp
+        t.estimate([], obs_w([0.45, 0.10, 0.15], w))  # (they did close: still none in reach of a hand 10 cm up)
+    assert t.held is None
+
+
+def test_a_released_can_stays_where_the_hand_let_go_while_the_width_reading_lags():
+    t = table([(0.40, 0.0, 0.042, 0), (0.50, 0.0, 0.042, 0)])
+    t.estimate([], obs_w([0.40, 0.0, 0.30], 0.075))
+    t.estimate([], obs_w([0.40, 0.0, 0.056], 0.075))
+    t.estimate([], obs_w([0.40, 0.0, 0.056], 0.049))  # grasp a
+    t.estimate([], obs_w([0.45, 0.10, 0.10], 0.049))  # carried
+    t.estimate([], obs_w([0.45, 0.10, 0.060], 0.049))  # lowered onto its spot, opening starts
+    for z in (0.060, 0.08, 0.10):  # the hand lifts while the width reading still says 'holding'
+        t.estimate([], obs_w([0.45, 0.10, z], 0.050))
+    out = t.estimate([], obs_w([0.45, 0.10, 0.12], 0.063))  # the reading arrives
+    assert t.held is None
+    np.testing.assert_allclose(out["a"].pos, [0.45, 0.10, 0.046], atol=1e-9)  # where the hand let go
