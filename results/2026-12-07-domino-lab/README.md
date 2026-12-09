@@ -12,6 +12,7 @@ Branch `track/domino-lab`. Read this whole page before changing anything. Two jo
 - **Caveat, read it: on the camera twin (what the arm sees through the D415) the same skill scored 0/10 (seeds 0-9) and 0/50 in a 4-round camera forge.** One cause was found and fixed on 2026-12-09 (below); the rest is a slip of the first, side-lying domino at the lift, then shelf/table collisions on the retries. So expect tonight's real trial to fail at the first grasp or the retry; it is still the best thing to run, and its session is what `learn` needs.
 - A, perception library: `src/skillforge/real/dominoes.py` is now the library's estimator (`perception_lessons/`, `domino_score.py`, `domino_perception_forge.py`): camera twin held-out frames 62% -> 89% good, phantoms 541 -> 6, real probe frame 4/4. Revert with `git checkout 30dbd7f -- src/skillforge/real/dominoes.py` if it misbehaves on the real camera.
 - 2026-12-09 fix in `DominoTablePerception._holding`: a hold is booked only once the finger width has stopped inside the domino-width band; before, every close (also on air) booked one as the fingers passed 20-30 mm, the slipped domino's record rode up with the hand, and the skill grasped air 11-43 cm above it. On the real arm the width reading refreshes every 0.3-0.4 s, so a stale reading can still look "stopped": watch the first close.
+  After the fix, camera twin seeds 0-9: still 0/10 (collision 9, grasp_slip 1): the fix removes the grasping-at-air loop, not the first slip.
 
 **Tonight, on the lab PC (that is all):**
 ```bash
