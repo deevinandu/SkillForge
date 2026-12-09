@@ -55,14 +55,29 @@ PY
 )
     [[ -n $SKILL ]] || { echo "no overnight forge result in runs/forge_lab_cell/library: give a skill file" >&2; exit 1; }
 fi
-VERSION=$("$PY" - "$SKILL" <<'PY'
-import sys
-from skillforge.cli import load_seed_skill
-print(load_seed_skill(sys.argv[1]).version)
+# The library version: VERSION=..., else the skill class's own `version = "x.y.z"` (the loader labels
+# every skill FILE 0.1.0, so two different files collided on 0.1.0: 2026-12-09)
+VERSION=${VERSION:-$("$PY" - "$SKILL" <<'PY'
+import re, sys
+path, _, cls = sys.argv[1].partition(":")
+code = open(path).read()
+i = code.find(f"class {cls or 'Scratch'}")
+m = re.search(r'^\s+version\s*=\s*["\']([^"\']+)["\']', code[i:] if i >= 0 else code, re.M)
+print(m.group(1) if m else "")
 PY
-)
+)}
+[[ -n $VERSION ]] || { echo "no version in $SKILL: give VERSION=x.y.z" >&2; exit 1; }
 echo "skill $SKILL (version $VERSION)"
 if [[ -d runs/library/$TASK_ID/$VERSION ]]; then
+    # the stored code must be this file's, or the arm would run another skill under this version
+    "$PY" - "$SKILL" "runs/library/$TASK_ID/$VERSION" <<'PY' || exit 1
+import sys, pathlib
+f = pathlib.Path(sys.argv[1].partition(":")[0]).read_text()
+lib = pathlib.Path(sys.argv[2])
+stored = next((p.read_text() for p in lib.glob("*.py")), None)
+if stored is not None and stored.strip() != f.strip():
+    sys.exit(f"runs/library already holds a DIFFERENT skill as this version ({lib}): give VERSION=<new>")
+PY
     echo "version $VERSION is already registered for $TASK_ID"
 else
     echo "== registering on the lab-cell twin (50 seeds, a few minutes; bar $MIN_LOWER)"
