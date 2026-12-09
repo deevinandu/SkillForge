@@ -40,7 +40,7 @@ FORCE_LIMIT = 20.0  # N, RealEnv's SafetyLimits.force
 
 class LabTwinEnv:
     def __init__(self, task: TaskSpec, grip_delay: int = GRIP_DELAY, force_limit: float = FORCE_LIMIT,
-                 grip_speed: float | None = None, width_period: int = 1, **kwargs):
+                 grip_speed: float | None = None, width_period: int = 1, wrist_guard: bool = False, **kwargs):
         """grip_speed: finger speed (m/s, the opening's rate of change) after the delay; None = as fast
         as the sim's actuator (the original twin). width_period: the observed opening is refreshed every
         this many steps (the lab's gripper state arrives every 0.3-0.4 s). See make_env_bashful."""
@@ -51,6 +51,11 @@ class LabTwinEnv:
         self.force_limit = float(force_limit)
         self.grip_speed = None if grip_speed is None else float(grip_speed)
         self.width_period = max(1, int(width_period))
+        # wrist_guard: end the episode as the real runner stops the arm (safety.WristGuard): the sim arm
+        # follows commands through the wrist singularity that made the real arm shake
+        from .safety import WristGuard
+
+        self.wrist = WristGuard() if wrist_guard else None
         self._dt = 1.0 / float(task.control_hz)
         self._max_width = float(task.scene.robot.max_gripper_width)
         self._width = {o.name: 2 * float(o.size[0]) for o in task.scene.objects
@@ -115,6 +120,8 @@ class LabTwinEnv:
         self._record: dict[str, np.ndarray] = {}
         self._grip_now = 0.0
         self._k, self._seen_width = 0, None
+        if self.wrist is not None:
+            self.wrist.reset()
         return self._view(obs)
 
     def step(self, action: Action) -> tuple[Observation, StepInfo]:
@@ -124,6 +131,12 @@ class LabTwinEnv:
             info = copy.copy(info)
             info.events = [*info.events, "safety:force"]
             info.terminated = True
+        if self.wrist is not None and not info.terminated:
+            why = self.wrist.check(obs.qpos)
+            if why is not None:
+                info = copy.copy(info)
+                info.events = [*info.events, "safety:wrist_singularity", f"ik_failure:wrist_singularity ({why})"]
+                info.terminated, info.success = True, False
         return self._view(obs), info
 
 
@@ -141,5 +154,6 @@ BASHFUL_GRIP = {"grip_delay": 4, "grip_speed": 0.039, "width_period": 7}  # 2.8 
 
 
 def make_env_bashful(task: TaskSpec, **kwargs) -> LabTwinEnv:
-    """The lab twin with the new arm's measured gripper (BASHFUL_GRIP)."""
-    return LabTwinEnv(task, **{**BASHFUL_GRIP, **kwargs})
+    """The lab twin with the new arm's measured gripper (BASHFUL_GRIP) and the real runner's wrist
+    guard (2026-12-09: the real arm shook at j6 ~3 rad; the sim arm does not)."""
+    return LabTwinEnv(task, **{**BASHFUL_GRIP, "wrist_guard": True, **kwargs})

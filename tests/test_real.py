@@ -860,3 +860,24 @@ def test_a_late_step_is_not_followed_by_a_burst(stub_task):
         now[0] += 0.005  # the work of a step
         obs, _ = env.step(go(goal))
     assert len(slept) == 5 and min(slept) > 0.04, slept  # paced at ~50 ms, no zero-wait burst
+
+
+def test_wrist_guard_flags_j6_near_pi_and_j5_j7_flipping():
+    """Real trial 1 on the lab arm (2026-12-09): the arm shook with j6 ~3 rad, j5/j7 flipping."""
+    from skillforge.real.safety import WristGuard
+
+    q = np.array([0.0, 0.0, 0.0, -2.0, 0.0, 2.0, 0.8])
+    g = WristGuard()
+    assert g.check(q) is None
+    assert g.check(q + [0, 0, 0, 0, 0.0, 0.5, 0]) is None  # j6 2.5: fine, a sweep of one joint
+    g.reset()
+    assert "j6" in g.check(q + [0, 0, 0, 0, 0, 0.95, 0])  # j6 2.95
+    g.reset()
+    seq = [q.copy()]
+    for k in range(6):  # j5 and j7 flipping against each other at the speed cap
+        s = 1 if k % 2 == 0 else -1
+        seq.append(seq[-1] + [0, 0, 0, 0, 0.05 * s, 0, -0.05 * s])
+    whys = [g.check(x) for x in seq]
+    assert any(w and "flipping" in w for w in whys)
+    g.reset()  # a steady sweep of both (not alternating) is not a flip
+    assert all(g.check(q + [0, 0, 0, 0, 0.03 * k, 0, -0.03 * k]) is None for k in range(8))

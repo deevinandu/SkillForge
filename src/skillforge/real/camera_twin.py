@@ -228,5 +228,6 @@ def make_env_bashful(task: TaskSpec, **kwargs) -> CameraTwinEnv:
     from .lab_twin import BASHFUL_GRIP
 
     kw = {"extrinsics": BASHFUL_EXTRINSICS, "fy": BASHFUL_FY, "size": BASHFUL_SIZE, "principal": BASHFUL_PRINCIPAL,
+          "wrist_guard": True,
           **BASHFUL_GRIP}
     return CameraTwinEnv(task, **{**kw, **kwargs})

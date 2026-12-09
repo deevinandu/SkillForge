@@ -101,6 +101,49 @@ class Watchdog:
         return 0.0 if self._last is None else self.clock() - self._last
 
 
+class WristGuard:
+    """The Panda's wrist near its singular pose: joint 6 close to pi lines the axes of joints 5 and 7
+    up, the IK then trades j5 against j7 and its commands flip back and forth. On the lab arm
+    (2026-12-09, real trial 1, lying dominoes) j6 reached 2.9-3.05 rad while the hand descended to a
+    domino near the base and the arm shook: the j5 and j7 commands flipped in opposite directions
+    every step, each at the joint-speed cap. The sim arm follows such commands without trouble, so
+    the twins scored it a success. Panda model: the arm Jacobian's condition number rises from 9 at
+    j6 = 1.6 to ~18 at 3.0 and ~22 at 3.1-3.3.
+
+    `check(q)` returns why the wrist is unsafe, or None: j6 >= `j6_max` (2.90: on the trial-1 recording
+    it stops the arm at step ~170, as the shaking began, the hand 6 cm up), or `flips` j5/j7 jumps of
+    more than `jump` rad in opposite directions, alternating, within `window` steps."""
+
+    def __init__(self, j6_max: float = 2.90, flips: int = 3, window: int = 10, jump: float = 0.02):
+        self.j6_max, self.flips, self.window, self.jump = float(j6_max), int(flips), int(window), float(jump)
+        self.reset()
+
+    def reset(self) -> None:
+        self._prev: np.ndarray | None = None
+        self._k = 0
+        self._events: list[tuple[int, float]] = []  # (step, sign of the j5 jump) of each opposite j5/j7 jump
+
+    def check(self, q) -> str | None:
+        q = np.asarray(q, dtype=float)
+        self._k += 1
+        if q.size < 7:
+            return None
+        why = None
+        if q[5] >= self.j6_max:
+            why = f"j6 {q[5]:.2f} rad >= {self.j6_max:.2f}"
+        if self._prev is not None:
+            d = q - self._prev
+            if abs(d[4]) > self.jump and abs(d[6]) > self.jump and np.sign(d[4]) != np.sign(d[6]):
+                sgn = float(np.sign(d[4]))
+                if not self._events or self._events[-1][1] != sgn:  # alternating: a flip, not a sweep
+                    self._events.append((self._k, sgn))
+            self._events = [e for e in self._events if self._k - e[0] < self.window]
+            if why is None and len(self._events) >= self.flips:
+                why = f"j5/j7 flipping ({len(self._events)} alternating opposite jumps in {self.window} steps)"
+        self._prev = q.copy()
+        return why
+
+
 class Safety:
     def __init__(self, limits: SafetyLimits, workspace: Workspace):
         self.limits = limits

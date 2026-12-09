@@ -36,7 +36,7 @@ from skillforge.perception.estimators import quat_yaw, wrap
 from skillforge.sim import is_success
 from skillforge.sim.success import RestandTracker, SetupTracker
 
-from .safety import Safety, SafetyLimits, Watchdog, Workspace
+from .safety import Safety, SafetyLimits, Watchdog, Workspace, WristGuard
 
 
 @dataclass
@@ -210,6 +210,7 @@ class _Arm:
         self.sleep = sleep
         self.dt = 1.0 / task.control_hz
         self.watchdog = Watchdog(safety.limits.watchdog_periods * self.dt, clock)
+        self.wrist = WristGuard()  # stops the arm before it sends a command into the wrist singularity
         self.stopped: str | None = None  # why the arm was stopped, or None
         self.sample: dict[str, float] = {}
         self.targets: dict[str, Placement] = {}
@@ -225,6 +226,7 @@ class _Arm:
     def reset(self, seed: int) -> Observation:
         self.robot.home()
         self.safety.reset()
+        self.wrist.reset()
         self.stopped = None
         self.safety_log = []
         self.sample, self.targets = draw_placement(self.task, seed)
@@ -290,6 +292,14 @@ class _Arm:
                                      -self.bias_max, self.bias_max)
             sent = self._q_cmd + self._bias
         self._q_prev = self._q_cmd.copy()
+        why = self.wrist.check(self._q_cmd)
+        if why is not None:  # do not send it: stop and hold where the arm is
+            events += ["safety:wrist_singularity", f"ik_failure:wrist_singularity ({why})"]
+            self.stop("wrist_singularity")
+            state = self.robot.read_state()
+            self._q_meas = np.asarray(state.q, dtype=float).copy()
+            self.safety_log += [(self._k, e) for e in events if e.startswith("safety:")]
+            return self.observe(state), StepInfo(success=False, terminated=True, events=events)
         self.last_sent = np.asarray(sent, dtype=float).copy()
         self.robot.send_joint_targets(sent, self._grip)
         if self.realtime:
