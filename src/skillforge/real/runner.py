@@ -165,6 +165,13 @@ def lying_mismatch(t: Placement, est_quat, yaw_tol_deg: float = 20.0) -> str | N
         return None  # the target stands: position check only, as before
     if est_quat is None or np.abs(_rot(est_quat)[2, 2]) > np.cos(np.pi / 4):
         return "the camera sees it standing: lay it down as asked"
+    # which box axis is vertical: x (thickness) = lying flat, y (width) = on its narrow side. Real
+    # trial 3 (2026-12-09) started with all four flat while the seed wanted three on the narrow side;
+    # the check passed (position and turn only) and the skill planned for the wrong faces.
+    want, got = (int(np.argmax(np.abs(_rot(q)[2, :2]))) for q in (t.quat, est_quat))
+    if want != got:
+        return ("the camera sees it lying FLAT: stand it on its long narrow side" if got == 0
+                else "the camera sees it on its narrow side: lay it FLAT, big face down")
     d = _long_axis_deg(est_quat) - _long_axis_deg(t.quat)
     d = (d + 90.0) % 180.0 - 90.0
     if abs(d) > yaw_tol_deg:
@@ -291,6 +298,9 @@ def _arrays(task: TaskSpec, obs_list, act_list, cmd_list, grip_list) -> dict[str
     }
 
 
+VIDEO_WIDTH = 480  # px: the trial GIF's width cap (see run_trial)
+
+
 def run_trial(env: RealEnv, skill: Skill, task: TaskSpec, seed: int, labeller: Labeller, out: Path | None = None,
               video_every: int = 4, judge=None, critic=None) -> tuple[Episode, Trial]:
     """`judge`: T6's `VLMJudge` (or anything with `judge(task, images) -> verdict`). Each call is
@@ -317,7 +327,10 @@ def run_trial(env: RealEnv, skill: Skill, task: TaskSpec, seed: int, labeller: L
             obs_list.append(obs)
             events += info.events
             if out is not None and n % video_every == 0 and (img := env.render()) is not None:
-                frames.append(img)
+                # at most VIDEO_WIDTH px wide: 703 full-HD frames (real trial 3, 2026-12-09) made a
+                # 356 MB GIF, and the runner died after the label, before real.json was written
+                k = -(-img.shape[1] // VIDEO_WIDTH)
+                frames.append(np.ascontiguousarray(img[::k, ::k]))
             if info.success or info.terminated:
                 auto, terminated = info.success, info.terminated
                 break

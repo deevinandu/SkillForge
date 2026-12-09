@@ -175,7 +175,7 @@ def test_the_tool_never_moves_faster_than_the_speed_limit(stub_task):
 
 
 def test_a_joint_target_too_far_away_is_approached_at_the_joint_speed_limit(stub_task):
-    env, cell = cell_env(stub_task, limits=SafetyLimits(joint_speed=0.2))
+    env, cell = cell_env(stub_task, limits=SafetyLimits(joint_speed=0.2, ee_speed=5.0))
     obs = env.reset(0)
     target = obs.qpos + [0.1, -0.05, 0.0]
     obs, info = env.step(Action(mode="joint", joint_targets=target))
@@ -185,6 +185,22 @@ def test_a_joint_target_too_far_away_is_approached_at_the_joint_speed_limit(stub
     for _ in range(20):
         obs, info = env.step(Action(mode="joint", joint_targets=target))
     assert np.allclose(obs.qpos, target)
+
+
+def test_joint_targets_also_obey_the_tool_speed_limit(stub_task):
+    """Real trial 3 (2026-12-09): a skill sending joint targets moved the hand at 0.37 m/s under a
+    0.05 m/s limit, because only ee-mode actions passed the tool-speed limit."""
+    env, cell = cell_env(stub_task, limits=SafetyLimits(ee_speed=0.1, joint_speed=1e3))
+    obs = env.reset(0)
+    start, target = obs.ee_pos.copy(), obs.qpos + [0.0, 0.3, 0.0]
+    events = []
+    for _ in range(10):
+        prev = obs.ee_pos
+        obs, info = env.step(Action(mode="joint", joint_targets=target))
+        events += info.events
+        assert np.linalg.norm(obs.ee_pos - prev) <= 0.1 * DT * 1.001 + 1e-12
+    assert events == ["safety:ee_speed"]
+    assert abs(np.linalg.norm(obs.ee_pos - start) - 10 * 0.1 * DT) < 1e-6
 
 
 def test_a_joint_target_outside_the_workspace_is_refused(stub_task):

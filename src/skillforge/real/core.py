@@ -273,7 +273,9 @@ class _Arm:
         if act is not None:  # None: refused, hold the last command
             q_des, ev = self.controller.solve(act)
             events += ev
-            q, ev = self.safety.limit_joints(q_des, self._q_cmd, self.dt)
+            # joint targets do not pass the controller's tool-speed limit: the safety layer applies it
+            q, ev = self.safety.limit_joints(q_des, self._q_cmd, self.dt,
+                                             fk=self.controller.fk if act.mode != "ee" else None)
             events += ev
             if q is not q_des:
                 self.controller.sync(q)

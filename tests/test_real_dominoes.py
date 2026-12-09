@@ -409,6 +409,10 @@ def test_placement_prompt_describes_lying_dominoes_and_checks_their_direction():
     turned = Placement(flat.pos, tuple(rest_quat(o, "flat", 0.6)), 0.6)
     assert "turn it" in lying_mismatch(turned, flat.quat)
     assert lying_mismatch(turned, rest_quat(o, "flat", 0.6 + np.pi)) is None  # ends look alike
+    # the face down must match too: real trial 3 started all flat where the seed wanted the narrow side
+    assert lying_mismatch(side, side.quat) is None
+    assert "stand it on its long narrow side" in lying_mismatch(side, flat.quat)
+    assert "lay it FLAT" in lying_mismatch(flat, side.quat)
 
 
 def test_start_at_names_dominoes_from_the_trial_start_poses():

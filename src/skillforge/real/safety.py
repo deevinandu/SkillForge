@@ -200,13 +200,32 @@ class Safety:
         inside = self.workspace.contains(pos)
         return (action if inside else None), self._report("safety:workspace", not inside)
 
-    def limit_joints(self, q_des: np.ndarray, q_prev: np.ndarray, dt: float) -> tuple[np.ndarray, list[str]]:
+    def limit_joints(self, q_des: np.ndarray, q_prev: np.ndarray, dt: float,
+                     fk: Callable[[np.ndarray], tuple[np.ndarray, np.ndarray]] | None = None) -> tuple[np.ndarray, list[str]]:
+        """Pull a joint target back to the joint-speed cap and, given `fk`, to the tool-speed cap.
+
+        The tool-speed cap (`ee_speed`) is applied by the controller's reference generator only for
+        ee-mode actions. A skill that sends JOINT targets bypassed it: on the lab arm (2026-12-09,
+        real trial 3, `--speed 0.05`) the hand swept 35 cm at up to 0.37 m/s with only the 1 rad/s
+        joint cap in force. Pass `fk` for joint-mode actions so the tool point obeys `ee_speed` too."""
         dq = q_des - q_prev
         step = self.limits.joint_speed * dt
         over = bool(np.any(np.abs(dq) > step))
         events = self._report("safety:joint_speed", over)
         # scale the whole step, so the joints stay coordinated and the tool keeps its direction
-        return (q_prev + dq * (step / np.max(np.abs(dq))) if over else q_des), events
+        q = q_prev + dq * (step / np.max(np.abs(dq))) if over else q_des
+        if fk is None:
+            return q, events
+        cap = self.limits.ee_speed * dt
+        p0 = np.asarray(fk(q_prev)[0], dtype=float)
+        fast = False
+        for _ in range(3):  # the tool path is nearly linear in a small joint step: a few rescales settle it
+            moved = float(np.linalg.norm(np.asarray(fk(q)[0], dtype=float) - p0))
+            if moved <= cap * 1.001:
+                break
+            fast = True
+            q = q_prev + (q - q_prev) * (cap / moved)
+        return q, events + self._report("safety:ee_speed", fast)
 
     def force_exceeded(self, force: np.ndarray | None) -> bool:
         return force is not None and float(np.linalg.norm(force)) > self.limits.force
