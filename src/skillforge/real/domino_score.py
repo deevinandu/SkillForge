@@ -16,10 +16,12 @@ principal point, depth noise as the twin models it) on the lab-cell task, with t
   the robot; placed, then settled by physics. The caller's records (`prev`) are the PLACED poses.
 
 Each sample is scored on its own (so a candidate cannot overfit to a sequence): the estimator is
-`start_at(start poses)` + `reset(task)`, as the hardware runner does; on a `mid` frame it is also
-given `refs` = the true poses at the previous captured frame (what perfect bookkeeping would hold;
-that isolates the estimator from `DominoTablePerception`'s record keeping) and `_last` = those
-positions. Then `estimate([frame])`.
+`start_at(start poses)` + `reset(task)`, as the hardware runner does; on a `mid`/`scene` frame it is
+also given `refs` = the poses at the previous captured frame (the placed poses for a scene) and
+`_last` = those positions. Every pose the caller gives (start poses and refs) is perturbed by
+`REF_NOISE` (deterministic per frame): real records are a few mm off (an operator placing a domino,
+bookkeeping after a release), and with exact records an estimator scores well by echoing them.
+Then `estimate([frame])`.
 
 Per domino the camera can see (>= `MIN_VISIBLE_PX` pixels in the segmentation, not lifted, not
 within `HAND_CLEAR` of the hand):
@@ -28,7 +30,8 @@ within `HAND_CLEAR` of the hand):
   lying/leaning domino, the face normal for a standing one, modulo 180 deg (a lying domino's +z end
   is ambiguous); class: standing (tilt < 0.25 rad) / leaning / flat (on its big face) / side (on
   its narrow side);
-- good: found, pos < 5 mm, axis < 10 deg, class right.
+- good: found, pos < 5 mm, axis < 10 deg (a standing domino: < 0.07 rad, `DominoTablePerception`'s
+  `yaw_tol`: a standing domino read further off than that is re-booked as turned), class right.
 Phantoms: detections more than 3 cm from every visible domino (and not at the hand).
 
 `score` (higher is better) = good rate - 0.02 x phantoms per frame. The gate compares two
@@ -69,6 +72,8 @@ MIN_VISIBLE_PX = 400  # segmentation pixels at 1280x720 (a lying domino fully in
 HAND_CLEAR = 0.06  # m: a domino this close to the hand is in it or under it; the estimator leaves those
 LIFTED = 0.045  # m: a domino centre this high is off the table (carried)
 GOOD_POS, GOOD_AXIS = 0.005, math.radians(10)
+GOOD_AXIS_STANDING = 0.07  # rad: DominoTablePerception.yaw_tol
+REF_NOISE = (0.003, math.radians(3))  # m, rad (1 sigma) on every pose the caller gives the estimator
 PHANTOM_REACH = 0.03
 DEPTH_UNIT = 1e-4  # m: depth is cached as uint16 tenths of a millimetre
 
@@ -396,14 +401,33 @@ class FrameResult:
     error: str = ""
 
 
-def score_sample(cls: type, task: TaskSpec, s: Sample) -> FrameResult:
-    fr = FrameResult(s.seed, s.step, s.kind)
+def _jitter(poses: dict, rng: np.random.Generator) -> dict:
+    from .dominoes import _qmul
+
+    out = {}
+    for n, (p, q) in sorted(poses.items()):
+        dp = np.r_[rng.normal(0, REF_NOISE[0], 2), 0.0]
+        a = rng.normal(0, REF_NOISE[1])
+        out[n] = (p + dp, _qmul(np.array([np.cos(a / 2), 0.0, 0.0, np.sin(a / 2)]), q))
+    return out
+
+
+def prepare(cls: type, task: TaskSpec, s: Sample):
+    """An estimator set up for sample `s` as a caller would: start poses and records, both a few mm off."""
+    rng = np.random.default_rng([s.seed, s.step, len(s.kind)])
     est = cls()
-    est.start_at(s.start)
+    est.start_at(_jitter(s.start, rng))
     est.reset(task)
     if s.prev is not None:
-        est.refs = {n: (p.copy(), q.copy(), pose_class(q) == "standing") for n, (p, q) in s.prev.items()}
-        est._last = {n: p.copy() for n, (p, _q) in s.prev.items()}
+        prev = _jitter(s.prev, rng)
+        est.refs = {n: (p.copy(), q.copy(), pose_class(q) == "standing") for n, (p, q) in prev.items()}
+        est._last = {n: p.copy() for n, (p, _q) in prev.items()}
+    return est
+
+
+def score_sample(cls: type, task: TaskSpec, s: Sample) -> FrameResult:
+    fr = FrameResult(s.seed, s.step, s.kind)
+    est = prepare(cls, task, s)
     try:
         out = est.estimate([s.frame()])
     except Exception as e:  # a crash scores as everything missed
@@ -419,7 +443,8 @@ def score_sample(cls: type, task: TaskSpec, s: Sample) -> FrameResult:
             r.pos_err = float(np.linalg.norm(np.asarray(e.pos[:2], float) - p[:2]))
             r.axis_err = axis_error(q, e.quat)
             r.est_cls = pose_class(e.quat)
-            r.good = r.pos_err < GOOD_POS and r.axis_err < GOOD_AXIS and r.est_cls == r.cls
+            tol = GOOD_AXIS_STANDING if r.cls == "standing" else GOOD_AXIS
+            r.good = r.pos_err < GOOD_POS and r.axis_err < tol and r.est_cls == r.cls
         fr.dominoes.append(r)
     # phantoms: detections far from every domino the camera can see (any, scored or not) and from the hand
     seen = [s.truth[n][0][:2] for n in s.truth if s.visible.get(n, 0) > 0]

@@ -86,6 +86,35 @@ def check_interface(path: Path) -> str:
     return ""
 
 
+UNIT_TESTS = ds.REPO / "tests/test_real_dominoes.py"
+# fails on the repo's own estimator too (old upright ToppleChain 0.4.1 on the camera twin; HANDOVER 2026-11-29)
+KNOWN_FAILING = "tests/test_real_dominoes.py::test_topple_chain_lab_builds_and_topples_the_row_through_the_lab_camera"
+
+_RUN_TESTS = """
+import sys
+import pytest
+import skillforge.real.dominoes as m
+path = sys.argv[1]
+exec(compile(open(path).read(), path, "exec"), m.__dict__)  # the candidate, in place of real/dominoes.py
+sys.exit(pytest.main(["-q", "-p", "no:cacheprovider", sys.argv[2], "--deselect", sys.argv[3]]))
+"""
+
+
+def unit_tests(path: Path, timeout_s: float = 900.0) -> tuple[bool, str]:
+    """tests/test_real_dominoes.py with the estimator file in place of real/dominoes.py (in a subprocess)."""
+    import os
+
+    env = {**os.environ, "MUJOCO_GL": os.environ.get("MUJOCO_GL", "egl")}
+    try:
+        p = subprocess.run([sys.executable, "-c", _RUN_TESTS, str(Path(path).resolve()), str(UNIT_TESTS), KNOWN_FAILING],
+                           cwd=ds.REPO, env=env, capture_output=True, text=True, timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        return False, "unit tests timed out"
+    lines = (p.stdout + p.stderr).strip().splitlines()
+    fails = [ln for ln in lines if ln.startswith(("FAILED", "ERROR"))]
+    return p.returncode == 0, "\n".join(fails + lines[-1:]) if fails else "\n".join(lines[-2:])
+
+
 # ------------------------------------------------------------------ library and lessons
 
 
@@ -199,6 +228,7 @@ DEV_EVAL = '''#!{python}
   ./dev_eval seeds 0-9       only these dev seeds
   ./dev_eval inspect S STEP  one frame: every domino's truth vs estimate, and every detection
   ./dev_eval real            the real D415 frame of 4 lying-flat dominoes vs the arm probe
+  ./dev_eval tests           the estimator's unit tests (tests/test_real_dominoes.py) on estimator.py
 """
 import sys
 from skillforge.real.domino_perception_forge import dev_eval_main
@@ -220,13 +250,16 @@ Files:
 - estimator.py: the current estimator, version {version} (a copy of real/dominoes.py). Edit THIS file.
 - REPORT.md: its score on the DEV frames and the worst dominoes.
 - ./dev_eval: scores estimator.py on the dev frames (see `./dev_eval` usage at the top of the script:
-  `seeds A-B`, `inspect SEED STEP`, `real`). Takes ~10-60 s. Use it after every change.
+  `seeds A-B`, `inspect SEED STEP`, `real`, `tests`). Takes ~10-60 s. Use it after every change.
 {lessons}{notes}
 Score (higher is better) = fraction of visible dominoes that are "good" (found under the right name,
-x/y within 5 mm, table axis within 10 deg, right class: standing / leaning / flat / side) minus
-0.02 x phantom detections per frame. You are gated on DIFFERENT seeds (held-out), domino by domino,
-and on the real frame (it must still find all 4 real dominoes with no more phantoms), so fix causes,
-not seeds.
+x/y within 5 mm, table axis within 10 deg, and within 0.07 rad = 4 deg for a STANDING domino (the
+perception re-books a standing domino read further off than that as turned), right class: standing /
+leaning / flat / side) minus 0.02 x phantom detections per frame. The start poses and records the
+caller gives are a few mm and degrees off on purpose, as on the real arm: measure, do not echo them.
+You are gated on DIFFERENT seeds (held-out), domino by domino, on the real frame (it must still find
+all 4 real dominoes with no more phantoms), and on the estimator's unit tests (`./dev_eval tests`
+must pass), so fix causes, not seeds.
 
 Rules:
 - Keep the interface: DominoEstimator (fields may change; reset, start_at, detect, estimate keep their
@@ -275,6 +308,10 @@ def dev_eval_main(argv: list[str], root: str) -> int:
     if argv[:1] == ["real"]:
         print(json.dumps(ds.real_check(est), indent=1))
         return 0
+    if argv[:1] == ["tests"]:
+        ok, out = unit_tests(est)
+        print(out)
+        return 0 if ok else 1
     if argv[:1] == ["inspect"] and len(argv) >= 3:
         return _inspect(est, data, int(argv[1]), int(argv[2]))
     seeds = ds.parse_seeds(argv[1]) if argv[:1] == ["seeds"] and len(argv) > 1 else None
@@ -299,18 +336,12 @@ def _inspect(est: Path, data: Path, seed: int, step: int) -> int:
     s = ss[0]
     cls = ds.load_estimator_class(est)
     task = ds.load_task()
-    e = cls()
-    e.start_at(s.start)
-    e.reset(task)
-    if s.prev is not None:
-        e.refs = {n: (p.copy(), q.copy(), ds.pose_class(q) == "standing") for n, (p, q) in s.prev.items()}
-        e._last = {n: p.copy() for n, (p, _q) in s.prev.items()}
+    e = ds.prepare(cls, task, s)  # the start poses and records as the scorer gives them (a few mm off)
     out = e.estimate([s.frame()])
     print(f"seed {seed} step {step} ({s.kind}); hand at {np.round(s.ee, 3).tolist()}; scored: {s.scored()}")
     print(f"table plane (c0, cx, cy): {getattr(e, 'last_table', None)}")
     for n, (p, q) in s.truth.items():
         o = out.get(n)
-        r = ds.rotmat(q)
         line = (f"{n}: TRUE xyz {np.round(p, 4).tolist()} class {ds.pose_class(q)} axis "
                 f"{np.round(ds.table_axis(q), 3).tolist() if ds.table_axis(q) is not None else None} "
                 f"visible_px {s.visible.get(n)} | ")
@@ -321,7 +352,6 @@ def _inspect(est: Path, data: Path, seed: int, step: int) -> int:
         else:
             line += "EST not found"
         print(line)
-        _ = r
     for d in e.last_detections:
         print(f"detection name={d.name} xy {np.round(d.xy, 4).tolist()} z {d.z:.4f} tilt {d.tilt:.2f} "
               f"n_points {d.n_points} class {ds.pose_class(d.quat)}")
@@ -411,26 +441,32 @@ def _cache(root: Path, version: str, split: str, lib: Library):
     return out
 
 
-def seed_library(root: Path) -> Library:
+def seed_library(root: Path, seed: Path | None = None) -> Library:
+    """Version 0.0.0 of a new library: real/dominoes.py, or `seed` (an estimator file, e.g. an earlier
+    library's best)."""
     lib = Library(root)
     if lib.best():
         return lib
-    code = to_workspace(ESTIMATOR_SRC.read_text())
+    code = Path(seed).read_text() if seed else to_workspace(ESTIMATOR_SRC.read_text())
     tmp = root / "library" / "0.0.0"
     tmp.mkdir(parents=True, exist_ok=True)
     (tmp / "estimator.py").write_text(code)
     dev, _ = _cache(root, "0.0.0", "dev", lib)
     held, _ = _cache(root, "0.0.0", "heldout", lib)
-    rep = {"version": "0.0.0", "parent": None, "source": "real/dominoes.py", "dev": dev, "heldout": held,
-           "real": ds.real_check(lib.path("0.0.0"))}
+    tok, tout = unit_tests(tmp / "estimator.py")
+    src = str(seed) if seed else "real/dominoes.py"
+    rep = {"version": "0.0.0", "parent": None, "source": src, "dev": dev, "heldout": held,
+           "real": ds.real_check(lib.path("0.0.0")), "unit_tests": tout}
     lib.add("0.0.0", code, rep, best=True)
-    print(f"seed 0.0.0 (real/dominoes.py): dev {dev['score']}, held-out {held['score']}", flush=True)
+    print(f"seed 0.0.0 ({src}): dev {dev['score']}, held-out {held['score']}, unit tests "
+          f"{'pass' if tok else 'FAIL: ' + tout}", flush=True)
     return lib
 
 
-def forge(root: Path, rounds: int, agent: Agent, *, alpha: float = 0.05, verify_alpha: float = 0.1) -> None:
+def forge(root: Path, rounds: int, agent: Agent, *, alpha: float = 0.05, verify_alpha: float = 0.1,
+          seed: Path | None = None) -> None:
     root = Path(root)
-    lib = seed_library(root)
+    lib = seed_library(root, seed)
     notes_f = root / "FAILURE_NOTES.md"
     hist = root / "history.jsonl"
     for rnd in range(1, rounds + 1):
@@ -459,6 +495,11 @@ def forge(root: Path, rounds: int, agent: Agent, *, alpha: float = 0.05, verify_
             creal = ds.real_check(cand)
             gate = ds.paired(phold_frames, chold_frames)
             ok, reason = _accept(gate, preal, creal, chold, alpha)
+            if ok:  # the estimator's own unit tests (the interface other code relies on, standing-yaw precision)
+                tok, tout = unit_tests(cand)
+                rec["unit_tests"] = tout
+                if not tok:
+                    ok, reason = False, f"{reason}, but the unit tests fail: {tout[-600:]}"
             rec.update(accepted=ok, reason=reason, dev=cdev["score"], heldout=chold["score"], gate=gate, real=creal)
             rep = {"version": version, "parent": parent, "dev": cdev, "heldout": chold, "real": creal, "gate": gate,
                    "rationale": rationale, "workspace": str(ws), "accepted": ok, "reason": reason}
@@ -560,6 +601,7 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--rounds", type=int, default=4)
     f.add_argument("--model", default=DEFAULT_MODEL)
     f.add_argument("--alpha", type=float, default=0.05)
+    f.add_argument("--seed-estimator", default=None, help="start a new library from this estimator file")
     sub.add_parser("best", help="the best version, its scores, and the lessons")
     i = sub.add_parser("install", help="copy a library version into real/dominoes.py (then run the tests)")
     i.add_argument("--version", default=None)
@@ -575,7 +617,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(ds.real_check(a.estimator), indent=1))
         return 0
     if a.cmd == "forge":
-        forge(root, a.rounds, Agent(model=a.model), alpha=a.alpha)
+        forge(root, a.rounds, Agent(model=a.model), alpha=a.alpha,
+              seed=Path(a.seed_estimator) if a.seed_estimator else None)
         return 0
     lib = Library(root)
     if a.cmd == "best":
