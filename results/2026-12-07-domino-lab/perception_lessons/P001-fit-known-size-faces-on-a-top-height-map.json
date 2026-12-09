@@ -1,0 +1,77 @@
+{
+  "id": "P001-fit-known-size-faces-on-a-top-height-map",
+  "title": "Fit known-size faces on a top-height map",
+  "topic": "perception",
+  "failure_signature": [
+    "pos",
+    "axis",
+    "missed",
+    "phantom"
+  ],
+  "trigger": "Dominoes that touch or stand in a row come out as one patch or split around old records, with axes 60-90 deg off and centres 1-5 cm off; a standing domino on a flat one vanishes; a large blob on the work-area border appears as a domino in nearly every frame.",
+  "precondition": "inspect a bad frame: the domino is in view, but its detection's centre or axis comes from a patch that also holds a neighbour; check whether phantoms sit at a workspace limit",
+  "strategy": "1) Keep the highest point of each 2 mm xy column (this removes vertical faces). 2) For each resting height, top-down (standing-on-flat H+T, standing H, side W, flat T), take columns within 4 mm (5 mm for standing) of it and split them into connected components (2.5 mm grid). 3) In each component, repeatedly place the known face rectangle (standing W x T, side H x T, flat H x W): over angles every 3 deg, rasterise face columns as +1 and columns more than 6 mm lower as -1, take the best window by integral image, refine the angle by minimum bounding area, require 55% of the face area and a plane slope under 0.15 rad, then remove those columns and repeat. 4) For a blob over 1.35 faces, take the angle from the blob's own bounding box (the side matching a face dimension), or from an upright record, and if its length is k faces at a plausible pitch place k evenly. 5) Along a side seen short, slide the centre toward the record while still covering the cells. 6) Run the old patch logic only on points no fitted face explains, and drop patches touching the workspace border (and, for leftovers only, patches reaching the height cut, set to H+T+12 mm).",
+  "code": "ij = np.floor(P[:, :2] / 0.002).astype(np.int64)\nkey = ij[:, 0] * 1000003 + ij[:, 1]\norder = np.lexsort((-h, key))\ntop = order[np.r_[True, np.diff(key[order]) != 0]]\nlevels = (('standing', H + T, W, T), ('standing', H, W, T), ('side', W, H, T), ('flat', T, H, W))\nfor th in angles:\n    R = np.array([[np.cos(th), np.sin(th)], [-np.sin(th), np.cos(th)]])\n    img = np.zeros((n, n))\n    for pts, val in ((lower, -1.0), (face, 1.0)):\n        ij = np.clip(((pts @ R.T + reach) / g).astype(int), 0, n - 1)\n        img[ij[:, 0], ij[:, 1]] = val\n    S = np.zeros((n + 1, n + 1))\n    S[1:, 1:] = img.cumsum(0).cumsum(1)\n    win = S[na:, nb:] - S[:-na, nb:] - S[na:, :-nb] + S[:-na, :-nb]\n    at = np.argwhere(win >= win.max() - 0.5).mean(axis=0)",
+  "params": {
+    "column_m": 0.002,
+    "level_tol_m": 0.004,
+    "standing_tol_m": 0.005,
+    "face_fill": 0.55,
+    "angle_step_deg": 3.0,
+    "level_tilt_rad": 0.15,
+    "row_blob_faces": 1.35,
+    "edge_margin_m": 0.004
+  },
+  "scope": "perception:d415-lab-wall",
+  "scope_reason": "The D415 on this wall mount looks down steeply enough that every resting domino shows its top face at about 1 mm per pixel with depth noise well under the 9 mm gap between resting heights, and a structure at the workspace's y limit is in its view.",
+  "source": {
+    "parent": "0.0.0",
+    "version": "0.0.1",
+    "heldout_before": 0.6598,
+    "heldout_after": 0.9236,
+    "gate": {
+      "n": 1563,
+      "cand_only": 395,
+      "parent_only": 20,
+      "p_value": 0.0,
+      "phantoms_parent": 541,
+      "phantoms_cand": 6
+    },
+    "real": {
+      "found": 4,
+      "flat": 4,
+      "xy_mm_mean": 5.5,
+      "phantoms": 1
+    }
+  },
+  "status": "promoted",
+  "verification": {
+    "workspace": "runs/perception_lab/work/20261208T234430-verify-P001-0.0.0",
+    "call": {
+      "ok": false,
+      "usd": 1.9563705999999992,
+      "turns": 81,
+      "error": "error_max_turns",
+      "duration_s": 1639
+    },
+    "at": "2026-12-09T05:10:55+00:00",
+    "reproduced": true,
+    "gate": {
+      "n": 1474,
+      "cand_only": 343,
+      "parent_only": 35,
+      "p_value": 0.0,
+      "phantoms_parent": 524,
+      "phantoms_cand": 9
+    },
+    "verify_score": 0.8809,
+    "parent_verify_score": 0.6486,
+    "reason": "verify seeds paired +343/-35 p=0.0"
+  },
+  "grades": [],
+  "history": [
+    "2026-12-09T04:43:47+00:00 proposed from 0.0.0 -> 0.0.1",
+    "2026-12-09T05:11:41+00:00 verified: verify seeds paired +343/-35 p=0.0",
+    "2026-12-09T05:11:41+00:00 promoted, scope perception:d415-lab-wall"
+  ]
+}

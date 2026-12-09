@@ -107,6 +107,8 @@ class DominoEstimator:
     max_match: float = 0.08  # m: farther than this from its expected place, a name is not given
     upright_frac: float = 0.9  # highest points above this fraction of H: tilt from the top's shift
     level_tilt: float = 0.15  # radians: a top face sloping less than this is a standing domino's
+    face_fill: float = 0.55  # share of a face's area that must be seen level to fit it
+    name_reach: float = 0.04 # m: a record this close to a fitted face's centre names it
     needs_frames: bool = True
     names: list[str] = field(default_factory=list)
     half: np.ndarray = field(default_factory=lambda: np.zeros(3))  # half extents: thickness, width, height
@@ -295,6 +297,18 @@ class DominoEstimator:
             mid = mu + a * (lo + hi) / 2
             yaw_d = float(np.arctan2(a[1], a[0]))
             W = 2 * float(self.half[1])
+            # Part of a lying domino: PCA of a stub points across it. Its width is known, so the long
+            # axis is the box side that is NOT the width, and the centre is slid along it to the record.
+            for level, width in ((self.T, W), (W, self.T)):
+                seen = xy[np.abs(h - level) < 0.004]
+                if abs(hmax - level) < 0.005 and not split and len(seen) >= 40:
+                    t, mid = self._fit_part(seen, H, width, ref)
+                    a_fit = np.array([np.cos(t), np.sin(t)])
+                    sign = float((mid - ref[0][:2]) @ a_fit) if ref is not None else 0.0
+                    if abs(sign) <= 0.003 and ref is not None:
+                        sign = float(a_fit @ face_normal(ref[1]))
+                    a = -a_fit if sign < 0 else a_fit
+                    yaw_d = float(np.arctan2(a[1], a[0]))
             if abs(hmax - self.T) < 0.005:  # flat on its big face
                 tilt, zc = np.pi / 2, self.T / 2
                 q = box_quat(yaw_d, tilt)
@@ -317,6 +331,48 @@ class DominoEstimator:
         conf = float(np.clip(len(xy) / 150.0, 0.0, 1.0))
         return BoxDetection(np.asarray(centre, float), float(zc), box_quat(yaw_d, tilt), float(tilt),
                             int(len(xy)), conf, name)
+
+    def _covers(self, p: np.ndarray, q: np.ndarray, xy: np.ndarray) -> bool:
+        """Is the patch inside a LYING record's footprint? (The end of a domino half out of view can be
+        farther than `ref_reach` from its centre.)"""
+        w, x, y, z = (float(v) for v in q)
+        axis = np.array([2 * (x * z + w * y), 2 * (y * z - w * x)])
+        if np.linalg.norm(axis) < 0.97:
+            return False
+        a = axis / np.linalg.norm(axis)
+        d = xy - p[:2]
+        inside = (np.abs(d @ a) < self.H / 2 + 0.004) & (np.abs(d @ np.array([-a[1], a[0]])) < self.half[1] + 0.003)
+        return bool(inside.mean() > 0.9)
+
+    def _fit_part(self, pts: np.ndarray, length: float, width: float, ref: tuple | None):
+        """(long-axis angle, centre) of a lying face from the part of it in view."""
+        # little of it seen, and all of that where the record says it lies (same face up): nothing
+        # contradicts the record, and a stub cannot measure better than it
+        columns = len(np.unique(np.floor(pts / self.voxel).astype(int), axis=0))
+        # (not for a record that is a BASE: a fallen domino does not lie centred on it)
+        based = ref is not None and (bool(ref[2]) if len(ref) > 2 else True)
+        if ref is not None and not based and columns < 0.7 * length * width / self.voxel**2:
+            w, x, y, z = (float(v) for v in ref[1])
+            up = np.array([2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)])  # world z, body frame
+            axis = np.array([2 * (x * z + w * y), 2 * (y * z - w * x)])  # the long axis on the table
+            level = self.T if width > self.T + 0.001 else 2 * float(self.half[1])
+            if np.linalg.norm(axis) > 0.97 and abs(float(np.abs(up) @ (2 * self.half)) - level) < 0.003:
+                a = axis / np.linalg.norm(axis)
+                d = pts - ref[0][:2]
+                inside = (np.abs(d @ a) < length / 2 + 0.003) & (np.abs(d @ np.array([-a[1], a[0]])) < width / 2 + 0.003)
+                if inside.mean() > 0.97:
+                    return float(np.arctan2(a[1], a[0])), ref[0][:2].copy()
+        angles = np.radians(np.arange(0.0, 180.0, 2.0))
+        U = np.c_[np.cos(angles), np.sin(angles)]
+        V = np.c_[-np.sin(angles), np.cos(angles)]
+        eu = np.ptp(np.percentile(pts @ U.T, [1.0, 99.0], axis=0), axis=0) + self.voxel / 2
+        ev = np.ptp(np.percentile(pts @ V.T, [1.0, 99.0], axis=0), axis=0) + self.voxel / 2
+        cost = np.abs(ev - width) + np.maximum(eu - length, 0.0) + 8.0 * np.maximum(eu * ev - np.min(eu * ev), 0.0)
+        if ref is not None:  # both box sides could be the width: the record's long axis breaks the tie
+            cost += 0.002 * (1 - np.abs(U @ face_normal(ref[1])))
+        th = float(angles[int(np.argmin(cost))])
+        centre = self._place(pts, th, pts.mean(axis=0), length, width, None if ref is None else ref[0][:2])
+        return th, centre
 
     def _split(self, xy: np.ndarray, hz: np.ndarray, inside: list[str], refs: dict) -> dict:
         """Points of one patch holding several known dominoes -> name -> point indices.
@@ -369,6 +425,212 @@ class DominoEstimator:
         who = np.argmin(np.linalg.norm(xy[:, None, :] - cen[None], axis=2), axis=1)
         return {n: np.flatnonzero(who == k) for k, n in enumerate(names)}
 
+    # -- level faces of known size ---------------------------------------------
+
+    def _top_map(self, P: np.ndarray, h: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Highest point of each `voxel` column: vertical faces collapse into the edge of their top."""
+        ij = np.floor(P[:, :2] / self.voxel).astype(np.int64)
+        key = ij[:, 0] * 1000003 + ij[:, 1]
+        order = np.lexsort((-h, key))
+        first = order[np.r_[True, np.diff(key[order]) != 0]]
+        return P[first, :2], h[first]
+
+    def _row_angle(self, pts: np.ndarray, la: float, lb: float) -> float | None:
+        """Faces touching in a row share one side: the blob's own box gives their orientation (inside
+        a big blob a rectangle turned a quarter fits as well, which the placement alone cannot tell)."""
+        angles = np.radians(np.arange(0.0, 90.0, 1.0))
+        R = np.stack([np.c_[np.cos(angles), np.sin(angles)], np.c_[-np.sin(angles), np.cos(angles)]], axis=1)
+        uv = np.einsum("kij,nj->kni", R, pts)
+        ext = np.percentile(uv, 99.0, axis=1) - np.percentile(uv, 1.0, axis=1)
+        k = int(np.argmin(ext[:, 0] * ext[:, 1]))
+        eu, ev = ext[k] + self.voxel
+        err = [min(abs(eu - la), abs(ev - lb)), min(abs(ev - la), abs(eu - lb))]
+        if min(err) > 0.004:
+            return None
+        return float(angles[k] + (0.0 if err[0] <= err[1] else np.pi / 2))
+
+    def _tiles(self, pts: np.ndarray, th: float, la: float, lb: float) -> list[np.ndarray]:
+        """Centres of k faces packed side by side along lb, if the blob is exactly such a row. (Placed
+        one at a time, the first lands anywhere along the row, often astride two.)"""
+        R = np.array([[np.cos(th), np.sin(th)], [-np.sin(th), np.cos(th)]])
+        lo, hi = np.percentile(pts @ R.T, [0.5, 99.5], axis=0)
+        eu, ev = hi - lo + self.voxel / 2
+        k = int(round((ev - lb) / (lb + 0.001))) + 1
+        if k < 2 or abs(eu - la) > 0.006:
+            return []
+        pitch = (ev - lb) / (k - 1)
+        if not lb - 0.0015 < pitch < lb + 0.0035:
+            return []
+        mid = (lo + hi) / 2
+        return [R.T @ np.array([mid[0], mid[1] + (i - (k - 1) / 2) * pitch]) for i in range(k)]
+
+    def _best_rect(self, pos: np.ndarray, neg: np.ndarray, la: float, lb: float,
+                   near: float | None = None) -> tuple[float, np.ndarray]:
+        """Place an la x lb rectangle: most level cells inside, fewest lower cells (table) inside."""
+        g = self.voxel
+        na, nb = int(round(la / g)), int(round(lb / g))
+        origin = pos.mean(axis=0)
+        p, q = pos - origin, neg - origin
+        reach = float(np.abs(p).max()) * 1.5 + la
+        q = q[np.max(np.abs(q), axis=1) < reach]
+        n = int(2 * reach / g) + na + 2
+        best = (-np.inf, 0.0, origin)
+        angles = np.radians(np.arange(0.0, 180.0, 3.0)) if near is None else near + np.radians([-3.0, 0.0, 3.0])
+        for th in angles:
+            R = np.array([[np.cos(th), np.sin(th)], [-np.sin(th), np.cos(th)]])
+            img = np.zeros((n, n))
+            for pts, val in ((q, -1.0), (p, 1.0)):
+                ij = np.clip(((pts @ R.T + reach) / g).astype(int), 0, n - 1)
+                img[ij[:, 0], ij[:, 1]] = val
+            S = np.zeros((n + 1, n + 1))
+            S[1:, 1:] = img.cumsum(axis=0).cumsum(axis=1)
+            win = S[na:, nb:] - S[:-na, nb:] - S[na:, :-nb] + S[:-na, :-nb]
+            top = float(win.max())
+            if top > best[0]:
+                at = np.argwhere(win >= top - 0.5).mean(axis=0)
+                c = (at + np.array([na, nb]) / 2) * g - reach
+                best = (top, float(th), origin + R.T @ c)
+        return best[1], best[2]
+
+    def _refine_rect(self, pts: np.ndarray, th: float, centre: np.ndarray, la: float, lb: float):
+        """The orientation near `th` whose bounding box fits the cells best; centred on it where it is whole."""
+        best = None
+        for t in th + np.radians(np.arange(-6.0, 6.1, 0.5)):
+            R = np.array([[np.cos(t), np.sin(t)], [-np.sin(t), np.cos(t)]])
+            uv = pts @ R.T
+            lo, hi = np.percentile(uv, [0.5, 99.5], axis=0)
+            area = float(np.prod(hi - lo))
+            if best is None or area < best[0]:
+                best = (area, float(t), R, lo, hi)
+        _a, t, R, lo, hi = best
+        c = R @ centre
+        for k, length in enumerate((la, lb)):
+            if hi[k] - lo[k] > length - 0.004:
+                c[k] = (lo[k] + hi[k]) / 2
+        return t, R.T @ c
+
+    @staticmethod
+    def _place(pts: np.ndarray, th: float, centre: np.ndarray, la: float, lb: float, ref_xy) -> np.ndarray:
+        """Centre of an la x lb face from the cells seen of it. A side seen whole: its middle. A side cut
+        short (occluded, out of view): anywhere that still covers the cells, nearest the record."""
+        R = np.array([[np.cos(th), np.sin(th)], [-np.sin(th), np.cos(th)]])
+        uv = pts @ R.T
+        lo, hi = np.percentile(uv, [1.0, 99.0], axis=0)
+        c = R @ centre
+        r = None if ref_xy is None or np.linalg.norm(ref_xy - centre) > 0.05 else R @ ref_xy
+        for k, length in enumerate((la, lb)):
+            if hi[k] - lo[k] > length - 0.004:
+                c[k] = (lo[k] + hi[k]) / 2
+            elif r is not None:
+                c[k] = np.clip(r[k], hi[k] - length / 2, lo[k] + length / 2)
+        return R.T @ c
+
+    def _faces(self, xy: np.ndarray, h: np.ndarray, refs: dict) -> list[tuple]:
+        """Horizontal domino faces: (kind, centre, angle of the la axis, la, lb, height, n cells)."""
+        H, T, W = self.H, self.T, 2 * float(self.half[1])
+        g2 = self.voxel**2
+        levels = (("standing", H + T, W, T), ("standing", H, W, T), ("side", W, H, T), ("flat", T, H, W))
+        found: list[tuple] = []
+        free = np.ones(len(xy), bool)
+        old, self.cell = self.cell, 0.0025
+        try:
+            for kind, level, la, lb in levels:
+                tol = 0.005 if kind == "standing" else 0.004
+                at = np.flatnonzero(free & (np.abs(h - level) < tol))
+                need = self.face_fill * la * lb / g2
+                if len(at) < need:
+                    continue
+                neg = xy[h < level - 0.006]
+                for comp in self._patches(xy[at]):
+                    rest = at[comp]
+                    near = None
+                    if len(rest) > 1.35 * la * lb / g2:
+                        near = self._row_angle(xy[rest], la, lb)
+                        # touching tops: an upright record among them knows the orientation best
+                        if kind == "standing":
+                            known = [(float(np.min(np.linalg.norm(xy[rest] - p[:2], axis=1))), n)
+                                     for n, (p, q, _b) in refs.items() if tilt_of(q) < 0.25]
+                            if known and min(known)[0] < 0.006:
+                                nr = face_normal(refs[min(known)[1]][1])
+                                near = float(np.arctan2(nr[1], nr[0])) + np.pi / 2
+                    row = [] if near is None else self._tiles(xy[rest], near, la, lb)
+                    while len(rest) >= need:
+                        th, centre = (near, row.pop()) if row else self._best_rect(xy[rest], neg, la, lb, near)
+                        R = np.array([[np.cos(th), np.sin(th)], [-np.sin(th), np.cos(th)]])
+                        inside = np.all(np.abs((xy[rest] - centre) @ R.T) < np.array([la, lb]) / 2 + 0.002, axis=1)
+                        if inside.sum() < need:
+                            break
+                        ids = rest[inside]
+                        th, centre = self._refine_rect(xy[ids], th, centre, la, lb)
+                        R = np.array([[np.cos(th), np.sin(th)], [-np.sin(th), np.cos(th)]])
+                        if refs:
+                            p_ref = min((r[0][:2] for r in refs.values()), key=lambda p: np.linalg.norm(p - centre))
+                            centre = self._place(xy[ids], th, centre, la, lb, p_ref)
+                        R = np.array([[np.cos(th), np.sin(th)], [-np.sin(th), np.cos(th)]])
+                        A = np.c_[np.ones(len(ids)), xy[ids] - centre]
+                        coef, *_ = np.linalg.lstsq(A, h[ids], rcond=None)
+                        if float(np.arctan(np.hypot(coef[1], coef[2]))) < self.level_tilt:
+                            found.append((kind, centre, th, la, lb, level, len(ids)))
+                            free[np.all(np.abs((xy - centre) @ R.T) < np.array([la, lb]) / 2 + 0.002, axis=1)] = False
+                        rest = rest[~np.all(np.abs((xy[rest] - centre) @ R.T) < np.array([la, lb]) / 2 + 0.003,
+                                            axis=1)]
+        finally:
+            self.cell = old
+        return found
+
+    def _from_face(self, face: tuple, n_points: int, ref: tuple | None, name: str | None) -> BoxDetection:
+        kind, centre, th, _la, _lb, level, _n = face
+        n_ref = None if ref is None else face_normal(ref[1])
+        # the direction yaw names: the face normal of a standing domino, else its long axis
+        yaw = th - np.pi / 2 if kind == "standing" else th
+        d = np.array([np.cos(yaw), np.sin(yaw)])
+        if n_ref is not None:
+            moved = 0.0 if kind == "standing" else float((centre - ref[0][:2]) @ d)
+            if (moved < 0) if abs(moved) > 0.003 else (float(d @ n_ref) < 0):
+                yaw += np.pi
+        if kind == "standing":
+            tilt, zc, q = 0.0, level - self.H / 2, box_quat(yaw, 0.0)
+        else:
+            tilt, zc, q = np.pi / 2, level / 2, box_quat(yaw, np.pi / 2)
+            if kind == "side":
+                q = _qmul(q, np.array([np.cos(np.pi / 4), 0.0, 0.0, np.sin(np.pi / 4)]))
+        conf = float(np.clip(n_points / 150.0, 0.0, 1.0))
+        return BoxDetection(np.asarray(centre, float), float(zc), q, float(tilt), int(n_points), conf, name)
+
+    def _standing_yaw(self, face: tuple, xy: np.ndarray, h: np.ndarray) -> tuple:
+        """A standing domino's orientation from its top face's own long side (PCA of the points at its
+        top level near the fitted centre), when that is clear, holds one top, and is within 35 deg of
+        the rectangle fit.
+        The rectangle search is coarse (3 deg steps, then a bounding-box refine that a neighbour's
+        points or a cut-off side can pull): it read standing dominoes 7-24 deg off in yaw, past the
+        perception's 0.07 rad `yaw_tol` (a correct domino re-booked as turned)."""
+        kind, centre, th, la, lb, level, n = face
+        near = (np.linalg.norm(xy - centre, axis=1) < 0.5 * float(np.hypot(la, lb)) + 0.002) & (np.abs(h - level) < 0.004)
+        pts = xy[near]
+        if len(pts) < 20:
+            return face
+        mu = pts.mean(axis=0)
+        w, v = np.linalg.eigh(np.cov((pts - mu).T))
+        if w[1] < 1.5 * max(w[0], 1e-12):
+            return face
+        a = v[:, 1]
+        # one top's extent (a neighbour's top inside the circle would skew the axis)
+        uv = (pts - mu) @ v
+        ext = np.percentile(uv, 98, axis=0) - np.percentile(uv, 2, axis=0)
+        if ext[1] > la + 0.004 or ext[0] > lb + 0.004:
+            return face
+        d = (float(np.arctan2(a[1], a[0])) - th + np.pi / 2) % np.pi - np.pi / 2
+        if abs(d) > np.radians(35):
+            return face
+        return (kind, mu if np.linalg.norm(mu - centre) < 0.004 else centre, th + d, la, lb, level, n)
+
+    def _at_edge(self, xy: np.ndarray) -> bool:
+        """Cut by the work area's border: part of something larger outside it (rail, wall, table edge)."""
+        x0, x1, y0, y1 = self.workspace
+        m = 0.004
+        return bool(xy[:, 0].min() < x0 + m or xy[:, 0].max() > x1 - m
+                    or xy[:, 1].min() < y0 + m or xy[:, 1].max() > y1 - m)
+
     def detect(self, frames: list[CameraFrame]) -> list[BoxDetection]:
         P = self._cloud(frames)
         if len(P) == 0:
@@ -382,7 +644,9 @@ class DominoEstimator:
         # taller (a wall, fingers reaching down) and is dropped whole, below. (Dropping every point
         # UNDER a tall point, as the can estimator does, blanked the lane while the hand hovered
         # 14 cm above it after the push: the fall was never seen. Twin, 2026-11-29.)
-        cut = self.H + 0.02
+        cut = self.H + self.T + 0.012  # a domino may stand on a flat one
+        low = (h > -0.015) & (h < cut)
+        top_xy, top_h = self._top_map(P[low], h[low])
         keep = (h > self.min_height) & (h < cut)
         P, h = P[keep], h[keep]
         out: list[BoxDetection] = []
@@ -391,14 +655,51 @@ class DominoEstimator:
             return out
         refs = {n: (np.asarray(r[0], float), np.asarray(r[1], float), bool(r[2]) if len(r) > 2 else True)
                 for n, r in self.refs.items()}
+        # patches that reach the cut (arm) or the work area's border are not dominoes
+        # (a whole face beside the hand is still a face: the arm test is only for the leftovers)
+        valid = np.zeros(len(P), bool)
+        tall = np.zeros(len(P), bool)
         for idx in self._patches(P[:, :2]):
+            if len(idx) >= self.min_points and not self._at_edge(P[idx, :2]):
+                valid[idx] = True
+                tall[idx] = float(h[idx].max()) > cut - 0.005
+        P, h, tall = P[valid], h[valid], tall[valid]
+        if len(P) == 0:
+            self.last_detections = out
+            return out
+        # 1. whole horizontal faces of the known sizes
+        tree_free = np.ones(len(P), bool)
+        faces = []
+        for face in self._faces(top_xy, top_h, refs):
+            _kind, centre, th, la, lb, level, _n = face
+            R = np.array([[np.cos(th), np.sin(th)], [-np.sin(th), np.cos(th)]])
+            mine = tree_free & np.all(np.abs((P[:, :2] - centre) @ R.T) < np.array([la, lb]) / 2 + 0.005, axis=1)
+            mine &= h < level + 0.006
+            if int(mine.sum()) < self.min_points:
+                continue
+            tree_free &= ~mine
+            if _kind == "standing":
+                face = self._standing_yaw(face, P[:, :2], h)
+            faces.append((face, int(mine.sum())))
+        # names: one record to one face, nearest first
+        pairs = sorted((float(np.linalg.norm(f[1] - refs[n][0][:2])), n, k)
+                       for k, (f, _c) in enumerate(faces) for n in refs)
+        named: dict[int, str] = {}
+        for dist, n, k in pairs:
+            if dist < self.name_reach and k not in named and n not in named.values():
+                named[k] = n
+        for k, (face, count) in enumerate(faces):
+            out.append(self._from_face(face, count, refs.get(named.get(k)), named.get(k)))
+        refs = {n: r for n, r in refs.items() if n not in named.values()}
+        # 2. what no level face explains (leaning, half hidden): patches, as before
+        P, h = P[tree_free & ~tall], h[tree_free & ~tall]
+        for idx in (self._patches(P[:, :2]) if len(P) else []):
             if len(idx) < self.min_points:
                 continue
             xy, hz = P[idx, :2], h[idx]
-            if float(hz.max()) > cut - 0.005:  # cut off from something taller: not a domino
-                continue
             inside = [n for n, (p, _q, _b) in refs.items()
-                      if float(np.min(np.linalg.norm(xy - p[:2], axis=1))) < self.ref_reach]
+                      if float(np.min(np.linalg.norm(xy - p[:2], axis=1))) < self.ref_reach
+                      or self._covers(p, _q, xy)]
             if not inside:
                 d = self._one(xy, hz, None, None)
                 if d is not None:

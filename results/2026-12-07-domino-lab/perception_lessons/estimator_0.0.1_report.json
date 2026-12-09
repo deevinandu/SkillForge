@@ -1,0 +1,163 @@
+{
+ "version": "0.0.1",
+ "parent": "0.0.0",
+ "dev": {
+  "frames": 314,
+  "dominoes": 1036,
+  "score": 0.9377,
+  "good": 0.9382,
+  "found": 0.9942,
+  "pos_mm_mean": 1.38,
+  "pos_mm_p90": 2.06,
+  "axis_deg_mean": 1.7,
+  "axis_deg_p90": 3.47,
+  "cls_ok": 0.9662,
+  "phantoms": 8,
+  "phantoms_per_frame": 0.025,
+  "crashes": 0,
+  "by_kind": {
+   "start": {
+    "n": 109,
+    "good": 1.0
+   },
+   "mid": {
+    "n": 569,
+    "good": 0.9771528998242531
+   },
+   "scene": {
+    "n": 358,
+    "good": 0.8575418994413407
+   }
+  },
+  "by_class": {
+   "standing": {
+    "n": 230,
+    "good": 0.926,
+    "found": 0.991,
+    "cls_ok": 0.983
+   },
+   "leaning": {
+    "n": 27,
+    "good": 0.111,
+    "found": 1.0,
+    "cls_ok": 0.296
+   },
+   "flat": {
+    "n": 378,
+    "good": 0.968,
+    "found": 0.989,
+    "cls_ok": 0.974
+   },
+   "side": {
+    "n": 401,
+    "good": 0.973,
+    "found": 1.0,
+    "cls_ok": 0.995
+   }
+  }
+ },
+ "heldout": {
+  "frames": 449,
+  "dominoes": 1563,
+  "score": 0.9236,
+  "good": 0.9239,
+  "found": 0.9923,
+  "pos_mm_mean": 1.94,
+  "pos_mm_p90": 1.99,
+  "axis_deg_mean": 2.55,
+  "axis_deg_p90": 4.07,
+  "cls_ok": 0.9603,
+  "phantoms": 6,
+  "phantoms_per_frame": 0.013,
+  "crashes": 0,
+  "by_kind": {
+   "start": {
+    "n": 147,
+    "good": 1.0
+   },
+   "mid": {
+    "n": 937,
+    "good": 0.9733191035218783
+   },
+   "scene": {
+    "n": 479,
+    "good": 0.8037578288100209
+   }
+  },
+  "by_class": {
+   "standing": {
+    "n": 299,
+    "good": 0.903,
+    "found": 0.993,
+    "cls_ok": 0.983
+   },
+   "leaning": {
+    "n": 38,
+    "good": 0.237,
+    "found": 1.0,
+    "cls_ok": 0.447
+   },
+   "flat": {
+    "n": 631,
+    "good": 0.933,
+    "found": 0.99,
+    "cls_ok": 0.962
+   },
+   "side": {
+    "n": 595,
+    "good": 0.968,
+    "found": 0.993,
+    "cls_ok": 0.98
+   }
+  }
+ },
+ "real": {
+  "n": 4,
+  "found": 4,
+  "flat": 4,
+  "xy_mm_mean": 5.5,
+  "phantoms": 1,
+  "rows": [
+   {
+    "label": "ar-left of the robot",
+    "found": true,
+    "xy_mm": 2.7,
+    "class": "flat",
+    "n_points": 855
+   },
+   {
+    "label": "near-left-ofrobot",
+    "found": true,
+    "xy_mm": 7.1,
+    "class": "flat",
+    "n_points": 875
+   },
+   {
+    "label": "near right of robot",
+    "found": true,
+    "xy_mm": 7.8,
+    "class": "flat",
+    "n_points": 832
+   },
+   {
+    "label": "far right of robot",
+    "found": true,
+    "xy_mm": 4.3,
+    "class": "flat",
+    "n_points": 728
+   }
+  ]
+ },
+ "gate": {
+  "n": 1563,
+  "cand_only": 395,
+  "parent_only": 20,
+  "p_value": 0.0,
+  "phantoms_parent": 541,
+  "phantoms_cand": 6
+ },
+ "rationale": "I now fit rectangles of the known face sizes to a top-height map at each resting height (flat, side, standing, standing on a flat one), tiling touching rows, which targets the wrong axis and centre taken from whole-patch PCA and the stacks dropped as \"too tall\". Patches cut by the work-area border are dropped (the main source of 354 phantoms, now 8), and half-seen lying dominoes use the known width, the caller's records and a larger naming reach instead of PCA across a stub. Dev score went from 0.663 to 0.938 (good 0.685 to 0.938); the real frame still gives 4/4 flat with 1 phantom as before, mean x/y error 6.3 to 5.5 mm. The last step, 0.89 to 0.94, returns the record's own pose for a little-seen domino that fits inside it, and dev records are exact simulator poses, so expect less with real bookkeeping (a stub that slid within its old footprint would be missed as a move).",
+ "workspace": "runs/perception_lab/work/20261208T233145-round-0.0.0",
+ "accepted": true,
+ "reason": "held-out paired +395/-20 p=0.0"
+}

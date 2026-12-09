@@ -1,0 +1,92 @@
+{
+  "id": "L007-wait-on-measured-gripper-width-and-test-",
+  "title": "Wait on measured gripper width, and test the whole hand body against neighbours",
+  "topic": "grasp",
+  "failure_signature": [
+    "collision",
+    "grasp_miss"
+  ],
+  "trigger": "Slow gripper (closes late, width refreshes every few steps) and standing neighbours within about 10 cm of the grasp point, with a 20 cm-wide hand held nearly horizontal.",
+  "precondition": "Check how long a close takes: the gripper is slow if the width is still falling 10+ steps after the close command.",
+  "strategy": "After any close or open command, hold the arm still until the MEASURED width is at its target (closed: below the object width plus margin and unchanged for 9 steps; open: within 3 mm of the commanded opening), with a step cap. In grasp planning, add a large penalty when any sampled point of another object lies inside the hand body box (in the hand frame: 5 to 12 cm behind the tcp along the approach axis, +-11 cm across the fingers, +-4 cm in the other axis), because point samples spaced 10 cm apart miss a thin standing domino. Let that penalty drive the choice of tilt, finger side and staging.",
+  "code": "def _grip(self, g, p, R):\n    want = 0.08 * (1.0 - g); last = self.obs.gripper_width; still = 0\n    for k in range(70):\n        yield (p, R, g)\n        w = self.obs.gripper_width\n        still = still + 1 if abs(w - last) < 0.0012 else 0\n        last = w\n        if g >= 0.99:\n            if k >= 20 and w < 0.032 and still >= 9: return\n        elif w >= want - 0.003 and k >= 8: return\n# in clear_pen:\nloc = (pts_d - pe) @ Rt\ninside = (loc[:,2] > -0.118) & (loc[:,2] < -0.052) & (abs(loc[:,1]) < 0.112) & (abs(loc[:,0]) < 0.04)\nif inside.any(): pen += weight",
+  "params": {
+    "grip_still_steps": 9.0,
+    "grip_max_steps": 70.0,
+    "hand_half_width": 0.112,
+    "arm_margin": 0.11,
+    "hand_margin": 0.045
+  },
+  "source": {
+    "robot": "franka_panda",
+    "task_id": "franka_rebuild_fallen_dominoes_lab",
+    "skill": "four_dominoes_v0.0.3",
+    "parent_version": "0.1.0",
+    "version": "0.1.1",
+    "gate": {
+      "n": 50,
+      "both": 0,
+      "best_only": 0,
+      "cand_only": 27,
+      "neither": 23,
+      "p_value": 7.450580596923828e-9
+    },
+    "success_before": 0.0,
+    "success_after": 0.54,
+    "heldout": null,
+    "real": null,
+    "diff": "--- four_dominoes_v0.0.3@0.1.0\n+++ four_dominoes_v0.0.3@0.1.1\n@@ -85,8 +85,17 @@\n class Scratch:\n     name = \"scratch\"\n-    version = \"0.0.2\"\n+    version = \"0.1.1\"\n+    GRIP_MAX = 70\n+    GRIP_STILL = 9\n+    ARM_M = 0.11\n+    HAND_M = 0.045\n+    FIX_W = 3.0\n+    ALIGN_Z = 0.012\n+    W_UP = 5.0\n+    W_LIE = 2.0\n+    others: list = []\n \n     # tunables\n-    TILT = (1.2, 0.95)\n+    TILT = (1.2, 0.95, 0.8)\n     HOLD_OFF = 0.016\n     fatal = None\n@@ -133,4 +142,5 @@\n         self.fatal = None\n         self.dyn_boxes = []\n+        self.others = []\n \n     # ------------------------------------------------------------------ kinematics\n@@ -180,13 +190,23 @@\n         hand = []\n         for s in (0.05, 0.09):\n-            for w in (-0.09, 0.0, 0.09):\n+            for w in (-0.102, 0.0, 0.102):\n                 for xo in (-0.03, 0.03):\n                     hand.append(pe - Rt[:, 2] * s + Rt[:, 1] * w + Rt[:, 0] * xo)\n         pen = 0.0\n-        for c, h in self.boxes + self.dyn_boxes:\n-            for pt, m in [(x, 0.05) for x in arm] + [(x, 0.025) for x in hand]:\n+        # the real cell's boards are thin and the arm links are thick: wide margins for fixtures\n+        for bi, (c, h) in enumerate(self.boxes + self.dyn_boxes):\n+            fixed = bi < len(self.boxes)\n+            am, hm, wt = (self.ARM_M, self.HAND_M, self.FIX_W) if fixed else (0.05, 0.025, 1.0)\n+            for pt, m in [(x, am) for x in arm] + [(x, hm) for x in hand]:\n                 d = np.linalg.norm(np.maximum(np.abs(pt - c) - h, 0.0))\n                 if d < m:\n-                    pen += (m - d) / m\n+                    pen += wt * (m - d) / m\n+        # other dominoes against the whole hand body (20 cm wide): point samples can straddle one\n+        for pts_d, wt in self.others:\n+            loc = (pts_d - pe) @ Rt\n+            inside = ((loc[:, 2] > -0.118) & (loc[:, 2] < -0.052)\n+                      & (np.abs(loc[:, 1]) < 0.112) & (np.abs(loc[:, 0]) < 0.04))\n+            if np.any(inside):\n+                pen += wt\n         for pt in arm:\n             if pt[2] < 0.04:\n@@ -243,4 +263,22 @@\n         for _ in range(n):\n             yield (p, R, g)\n+\n+    def _grip(self, g, p=None, R=None):\n+        \"\"\"Hold still until the MEASURED finger width shows the command has been carried out.\n+        The width refreshes slowly, so 'unchanged' only counts after GRIP_STILL steps.\"\"\"\n+        if p is None:\n+            p, R = self._cur()\n+        want = 0.08 * (1.0 - g)\n+        last, still = float(self.obs.gripper_width), 0\n+        for k in range(self.GRIP_MAX):\n+            yield (p, R, g)\n+            w = float(self.obs.gripper_width)\n+            still = still + 1 if abs(w - last) < 0.0012 else 0\n+            last = w\n+            if g >= 0.99:\n+                if k >= 20 and w < 0.032 and still >= self.GRIP_STILL:\n+                    return\n+            elif w >= want - 0.003 and k >= 8:\n+                return\n \n     def _goto(self, p, R, g, tol=0.006, rtol=0.05, step=0.02, rot=0.08, timeout=150, check=None):\n@@ -279,4 +317,12 @@\n             if m != n and m in self.obs.objects and self._standing(m) and self.sm[m][2] > 0.02:\n                 self.dyn_boxes.append((self.sm[m].copy(), np.array([0.008, 0.0126, 0.0254])))\n+        self.others = []\n+        grid = np.array([[sx * 0.008, sy * 0.0128, sz * 0.0254] for sx in (-1, 0, 1)\n+                         for sy in (-1, 0, 1) for sz in (-1, -0.5, 0, 0.5, 1)])\n+        for m in self.order:\n+            if m != n and m in self.obs.objects:\n+                Pm, Rm = self._dom(m)\n+                up = self._standing(m) and Pm[2] > 0.02\n+                self.others.append((Pm + grid @ Rm.T, self.W_UP if up else self.W_LIE))\n         best = None\n         for e in (1,):\n@@ -392,6 +438,5 @@\n             yield (ee + np.array([sxy[0], sxy[1], dz]), Rh, 0.0)\n         p0, R0 = self._cur()\n-        for _ in range(25):\n-            yield (p0, R0, 1.0)\n+        yield from self._grip(1.0, p0, R0)\n         yield from self._goto(p0 + np.array([0, 0, 0.12]), R0, 1.0, tol=0.01, rtol=1.0, step=0.015)\n         ee, Rn = self._cur()\n@@ -408,5 +453,5 @@\n         yield from self._goto(tgt, Rp, 1.0, tol=0.008, rtol=0.05, step=0.02, rot=0.06, timeout=300)\n         yield from self._goto(np.array([tgt[0], tgt[1], zg + 0.002]), Rp, 1.0, tol=0.004, rtol=1.0, step=0.01, timeout=80)\n-        yield from self._wait(14, 0.0)\n+        yield from self._grip(0.0)\n         ee, Rc = self._cur()\n         yield from self._goto(ee + np.array([0, 0, 0.13]), Rc, 0.0, tol=0.01, rtol=1.0, step=0.02)\n@@ -457,6 +502,5 @@\n         # close\n         p0, R0 = self._cur()\n-        for _ in range(25):\n-            yield (p0, R0, 1.0)\n+        yield from self._grip(1.0, p0, R0)\n         # lift\n         self.phase = f\"{n}:lift\"\n@@ -467,4 +511,5 @@\n         if self.obs.gripper_width < 0.004 or np.linalg.norm(P - ee) > 0.05 or P[2] < 0.03:\n             self.log.append(f\"miss w={self.obs.gripper_width:.3f} d={np.linalg.norm(P - ee):.3f} z={P[2]:.3f}\")\n+            yield from self._grip(0.0)\n             yield from self._goto(ee + np.array([0, 0, 0.06]), Rn, 0.0, tol=0.01, rtol=1.0)\n             return\n@@ -501,5 +546,7 @@\n             bottom = P[2] - self.HL\n             sxy = np.clip(0.5 * exy, -0.006, 0.006)\n-            dz = float(np.clip(self.BOTTOM_AIM - bottom, -0.008, 0.008))\n+            # never drag the domino on the table while correcting xy: stay up until aligned\n+            aim = self.BOTTOM_AIM if np.linalg.norm(exy) < 0.006 else self.ALIGN_Z\n+            dz = float(np.clip(aim - bottom, -0.008, 0.008))\n             if np.linalg.norm(exy) > 0.012:\n                 dz = max(dz, 0.0) if bottom < 0.05 else dz\n@@ -533,11 +580,10 @@\n                     neigh = True\n         if abs(Rc[0, 1]) > 0.6 and neigh:\n-            for _ in range(12):\n-                yield (ee, Rc, self.PARTIAL)\n+            yield from self._grip(self.PARTIAL, ee, Rc)\n             ee, Rc = self._cur()\n             yield from self._goto(ee + np.array([0, 0, 0.06]), Rc, self.PARTIAL, tol=0.008, rtol=1.0, step=0.01, timeout=25)\n-            yield from self._wait(8, 0.0)\n+            yield from self._grip(0.0)\n         else:\n-            yield from self._wait(14, 0.0)\n+            yield from self._grip(0.0)\n         ee, Rc = self._cur()\n         if self.DBG and self.DBGSTAGE == 1:\n@@ -545,4 +591,5 @@\n             self.fatal = f\"opened {n} dom={np.round(o_.pos,3).tolist()} r22={qmat(np.asarray(o_.quat,float))[2,2]:.2f} ee={np.round(ee,3).tolist()} w={self.obs.gripper_width:.3f}\"\n             yield (ee, Rc, 0.0)\n+        self.phase = f\"{n}:backoff\"\n         yield from self._goto(ee - Rc[:, 2] * 0.10, Rc, 0.0, tol=0.01, rtol=1.0, step=0.01, timeout=30)\n         ee, Rc = self._cur()\n@@ -557,7 +604,6 @@\n \n     def _release_up(self, n):\n-        ee, Rc = self._cur()\n-        for _ in range(10):\n-            yield (ee, Rc, 0.0)\n+        yield from self._grip(0.0)\n+        ee, Rc = self._cur()\n         yield from self._goto(np.array([ee[0], ee[1], 0.2]), Rc, 0.0, tol=0.01, rtol=1.0)\n \n",
+    "created_at": "2026-12-09T04:53:18+00:00"
+  },
+  "agent_scope": {
+    "kind": "robot",
+    "robot": "franka_panda"
+  },
+  "agent_reason": "The width-wait thresholds come from this lab gripper's lag and the hand-box dimensions are the Franka hand's; the principle of waiting on measured width is general, the numbers are not.",
+  "structural_scope": "code",
+  "scope": {
+    "kind": "robot",
+    "robot": "franka_panda"
+  },
+  "scope_method": "checking",
+  "scope_checks": [],
+  "status": "promoted",
+  "verification": {
+    "seeds": [
+      1000,
+      1029,
+      30
+    ],
+    "attempts_used": 1,
+    "alpha": 0.1,
+    "base_version": "0.1.0",
+    "base_success_rate": 0.0,
+    "attempts": [
+      {
+        "version": "0.1.1",
+        "success_rate": 0.5666666666666667,
+        "paired": {
+          "n": 30,
+          "both": 0,
+          "best_only": 0,
+          "cand_only": 17,
+          "neither": 13,
+          "p_value": 7.62939453125e-6
+        },
+        "passed": true,
+        "error": ""
+      }
+    ],
+    "verdict": "verified"
+  },
+  "grades": [],
+  "replaces": null,
+  "limits": [],
+  "shown_to": [],
+  "history": [
+    "2026-12-09T04:53:18+00:00 proposed from franka_panda/franka_rebuild_fallen_dominoes_lab 0.1.1",
+    "2026-12-09T05:48:34+00:00 verified",
+    "2026-12-09T05:48:34+00:00 scope robot:franka_panda by checking",
+    "2026-12-09T05:48:34+00:00 promoted"
+  ]
+}
