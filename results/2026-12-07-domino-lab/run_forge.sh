@@ -22,8 +22,13 @@ case ${ENV:-lab} in
 esac
 SEED=${SEED:-results/2026-12-01-domino-lessons/hardware/skills/four_dominoes_v0.0.3.py:Scratch}
 mkdir -p "$L/lib"
-[ -f "$L/FAILURE_NOTES.md" ] || cp results/2026-12-07-domino-lab/FAILURE_NOTES_seed.md "$L/FAILURE_NOTES.md"
-[ -n "$(ls "$L/lib" 2>/dev/null)" ] || cp results/2026-12-01-domino-lessons/hardware/lessons/*.json "$L/lib/"
+# NOTES / LESSONS: where a NEW run's notes and lessons come from. To carry on from the last run (its agent
+# notes, real-trial entries and lessons), use the snapshot: NOTES=results/2026-12-07-domino-lab/forge_state/FAILURE_NOTES.md
+# LESSONS=results/2026-12-07-domino-lab/forge_state/lessons
+NOTES=${NOTES:-results/2026-12-07-domino-lab/FAILURE_NOTES_seed.md}
+LESSONS=${LESSONS:-results/2026-12-01-domino-lessons/hardware/lessons}
+[ -f "$L/FAILURE_NOTES.md" ] || cp "$NOTES" "$L/FAILURE_NOTES.md"
+[ -n "$(ls "$L/lib" 2>/dev/null)" ] || cp "$LESSONS"/*.json "$L/lib/"
 export MUJOCO_GL=${MUJOCO_GL:-egl} SKILLFORGE_FAILURE_NOTES=$L/FAILURE_NOTES.md
 # the camera twin renders with EGL inside the sandbox: the default memory cap breaks it
 export SKILLFORGE_SANDBOX_MAX_MEMORY_GB=${SKILLFORGE_SANDBOX_MAX_MEMORY_GB:-64}

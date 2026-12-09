@@ -1,0 +1,278 @@
+## TWO_A franka_rebuild_2_fallen_dominoes_free 0.0.1 (from 0.0.0): 17/50
+Change: I replaced the placeholder with a phase-machine skill (version 0.0.1) that stands each fallen domino. It pinches the domino near its top end with a tilted hand, lifts, rotates the hand rigidly so the domino becomes upright (L001's R1 = Rd1 Rd^T R0), lowers it onto the spot while servoing the observed xy, releases and backs off, then pushes the back domino over toward +x with the closed gripper.
+The baseline timeout failures (nothing moved) came from there being no program at all. After that the main remaining failures were Franka joint-limit and elbow/shelf/post collisions, so I added a roll-aware choice of hand orientation. I also added re-laying of awkwardly oriented dominoes at a staging spot, and nudging of dominoes lying near the side shelves toward the centre.
+Dev success went from 0
+Why it still fails / next: gate failures ik_failure=31, collision=2 (earlier run, no failure summary was written)
+Gate: ACCEPTED (passes paired gate vs 0.0.0: +17/-0 p=7.63e-06 < 0.1)
+
+## TWO_A franka_rebuild_2_fallen_dominoes_free 0.0.2 (from 0.0.1): 28/50
+Change: I raised the pinch-hand tilt from 1.0 to 1.2 rad and set version to 0.0.2. The target was ik_failure and arm-link collisions with the shelf and posts, which were the most common failures. The larger tilt leaves less hand rotation to do after the lift. Dev success went from 60% (18/30) to 70% (21/30) on one run each, so the gain is within noise. Three other attempts did not help: a heavier roll penalty gave 57%, nudging dominoes toward the centre gave 37%, and a tilt of 0.8 gave 7%.
+Why it still fails / next: gate failures ik_failure=20, collision=2 (earlier run, no failure summary was written)
+Gate: ACCEPTED (passes paired gate vs 0.0.1: +18/-7 p=0.0216 < 0.1)
+
+## TWO_A franka_rebuild_2_fallen_dominoes_free 0.0.3 (from 0.0.2): 28/50
+Change: I targeted the ik_failure and shelf/post arm-link collisions by sweeping the pinch tilt and the hand-rotation rate. Tilt 1.35 scored 67% (20/30), no better than 1.2. A rotation step of 0.04 scored 33% and 0.14 scored 50%, both worse than 0.08. So I reverted to tilt 1.2 and max_rot 0.08, the 0.0.2 values, and only bumped the version to 0.0.3. Dev success is 70% (21/30) before and 70% expected after, since the behaviour is unchanged. I found no real improvement, and the remaining failures need a change to the arm's approach geometry that I did not find.
+Why it still fails / next: gate failures ik_failure=20, collision=2 (earlier run, no failure summary was written)
+Gate: REJECTED (no significant gain vs 0.0.2: +0/-0 p=1 (alpha 0.1))
+
+## THREE_A franka_rebuild_3_fallen_dominoes_free 0.0.1 (from 0.0.0): 0/50
+Change: (no rationale)
+Why it still fails / next: gate failures ik_failure=29, timeout=12, collision=4, grasp_slip=3, wrong_placement=2 (earlier run, no failure summary was written)
+Gate: REJECTED (no significant gain vs 0.0.0: +0/-0 p=1 (alpha 0.1))
+
+## THREE_A franka_rebuild_3_fallen_dominoes_free 0.0.2 (from 0.0.0): 0/50
+Change: I replaced the placeholder with a full generator-driven skill: push side-lying dominoes flat, nudge ones near the right shelf toward the lane, pinch a flat domino near its +z end, rotate the hand rigidly (R1 = Rd1·Rdᵀ·R0) so the domino stands upright, lower it onto its spot (far spot first), release, and finally knock the first domino over with the closed gripper.
+It targets the baseline failure where nothing happened (timeout on every seed). The upright rotation now works (restood:domino_3 on about 5 of 6 dev seeds at tilt 0).
+Dev success is 0/10 before and 0/10 after, so this version is not a gain. The remaining failures are ik_failure, link6/finger-table collisions when lowering the hand, shelf collisions on the right side, and grasp slips when the pinch is tilted.
+The skill is NOT prov
+Why it still fails / next: gate failures ik_failure=38, collision=12 (earlier run, no failure summary was written)
+Gate: REJECTED (no significant gain vs 0.0.0: +0/-0 p=1 (alpha 0.1))
+
+## THREE_A franka_rebuild_3_fallen_dominoes_free 0.0.3 (from 0.0.0): 3/50
+Change: (no rationale)
+Why it still fails / next: gate failures ik_failure=24, collision=22, grasp_slip=1 (earlier run, no failure summary was written)
+Gate: REJECTED (no significant gain vs 0.0.0: +3/-0 p=0.125 (alpha 0.1))
+
+## FOUR_A franka_rebuild_fallen_dominoes_free 0.0.1 (from 0.0.0): 0/50
+Change: (no rationale)
+Why it still fails / next: gate failures exception=50 (earlier run, no failure summary was written)
+Gate: REJECTED (no significant gain vs 0.0.0: +0/-0 p=1 (alpha 0.1))
+
+## FOUR_A franka_rebuild_fallen_dominoes_free 0.0.2 (from 0.0.0): 0/50
+Change: (no rationale)
+Why it still fails / next: gate failures exception=49, sim_artifact=1 (earlier run, no failure summary was written)
+Gate: REJECTED (no significant gain vs 0.0.0: +0/-0 p=1 (alpha 0.1))
+
+## FOUR_A franka_rebuild_fallen_dominoes_free 0.0.3 (from 0.0.0): 0/50
+Change: (no rationale)
+Why it still fails / next: gate failures collision=24, ik_failure=23, object_dropped=3 (earlier run, no failure summary was written)
+Gate: REJECTED (no significant gain vs 0.0.0: +0/-0 p=1 (alpha 0.1))
+
+## franka_rebuild_3_fallen_dominoes_free 0.0.1 (from 0.0.0 at 0%)
+Change: 
+Why it still fails / next: (no FAILURES.md written)
+Gate: ACCEPTED (passes paired gate vs 0.0.0: +8/-0 p=0.00391 < 0.1)
+
+## franka_rebuild_3_fallen_dominoes_free 0.0.2 (from 0.0.1 at 16%)
+Change: I changed the pinch-hand tilt from 1.0 to 0.9 rad and the carry hover from 0.14 to 0.09 m, and set version 0.0.2. The target was ik_failure (arm-link collisions with shelves and posts). Dev success went from 10% (3/30) to 50% (15/30). In sweeps, tilt 1.2 gave 0%, 1.0 with carry 0.09 gave 17%, 0.9 gave 50% and 0.8 gave 37%. The lesson that a larger tilt is better (L003) did not carry over to the 3-domino task, and each result is a single dev run.
+Why it still fails / next: Remaining dev failures are mostly ik_failure (12 of 30) plus a few collisions (3 of 30). The arm elbow (link3) hits frame_post_back and the hand hits shelf_2 and shelf_3 during the carry-to-upright rotation, and the event logs show repeated collision events before each ik_failure. These happen mostly for dominoes at the y edges (about |y| > 0.12), which are close to the shelves. The next attempt should check IK reachability of the place orientation for each candidate and choose the finger and yaw candidate per domino accordingly. It should also stage or nudge edge dominoes toward the centre before pinching, and sweep the tilt finely (0.85-0.95) with more seeds, since the dev results are noisy.
+Gate: ACCEPTED (passes paired gate vs 0.0.1: +12/-5 p=0.0717 < 0.1)
+
+## franka_rebuild_3_fallen_dominoes_free 0.0.3 (from 0.0.2 at 30%)
+Change: I tried slowing the post-release backoff (step 0.015 to 0.007) to stop the hand from knocking over just-placed dominoes, which I suspected from the release-then-regrasp event sequences. It targeted ik_failure and collision. Dev success went from 50% (15/30) to 43% (13/30), which is within noise and no better, so I reverted it. The shipped behaviour is identical to 0.0.2 and only the version is bumped to 0.0.3, so I expect about 50% dev. I found no real improvement this round.
+Why it still fails / next: Most remaining failures are ik_failure (12/30 dev, 26/50 gate) during the carry-to-upright phase, where the elbow (link3) hits frame_post_back or link5/link6 hit shelf_3, as the repeated collision events before each ik_failure show. They occur mostly for dominoes at the y edges (|y| > 0.12) and for the first stood domino. A second group is grasp_miss/grasp_slip followed by collision:left_finger-table on a re-grasp of domino_1, which suggests it fell or was knocked after release. Slowing the backoff did not help (43% vs 50%). The next attempt should check IK reachability of the pick and place orientations for each candidate before committing, stage edge dominoes toward the centre, and log why domino_1 is regrasped after release.
+Gate: REJECTED (no significant gain vs 0.0.2: +0/-0 p=1 (alpha 0.1))
+
+## franka_rebuild_fallen_dominoes_free 0.0.1 (from 0.0.0 at 0%)
+Change: I replaced the placeholder with a generator-based phase program (version 0.0.1): flip side-lying dominoes flat, re-lay edge dominoes near the centre, pinch near one end with a tilted hand, rotate rigidly to upright, place far spot first, and push the back domino at the end.
+The biggest change was my own Panda IK sent as joint targets, with null-space posture control and a tool offset calibrated at runtime. The env's ee-mode IK produced ik_failure and elbow collisions with shelf_back and the post on 9 to 10 of 10 dev seeds, and my IK removed ik_failure entirely.
+I also recompute the carry-to-upright hand orientation from the observed hand and domino poses after the lift, and I give the grasp planner a penalty for hand-body positions near the shelves.
+Dev success is 0/30 before (the placehol
+Why it still fails / next: The remaining failures are mostly collision tags (27 of 30 dev seeds): the hand body (about 20 cm wide along the finger axis) or links 5 to 7 hit shelf_2, shelf_3, shelf_back or frame_post_back while hovering over or pinching the right-side (y below -0.1) and left-side (y above 0.15) dominoes.
+The hand-body offset in the carry-to-upright pinch is fixed by the domino's long-axis direction (the hand body sits along +a), so a domino whose long axis points at the shelf cannot be grasped safely. The re-lay stage is meant to fix that, but I could not confirm it works because the runs only give the last six events.
+With the first domino only, about half the seeds reach restood (tilt 0.9 and 1.1 gave the same count), so each of the four dominoes is roughly a coin flip and the chain needs all four. I do not know why a restood domino is often not standing at the end, or whether the final push topples the row.
+Next attempt: add a debug channel that shows per-domino state, check reachability and hand-footprint clearance against the shelf and post boxes before each pinch, and make the re-lay more reliable (stage every edge domino at the centre with its long axis along +y). Also check the post-release standing test and the push height with the closed gripper.
+Gate: REJECTED (no significant gain vs 0.0.0: +0/-0 p=1 (alpha 0.1))
+
+## franka_rebuild_fallen_dominoes_free 0.0.1 (from 0.0.0 at 0%)
+Change: 
+Why it still fails / next: (no FAILURES.md written)
+Gate: REJECTED (no significant gain vs 0.0.0: +0/-0 p=1 (alpha 0.1))
+
+## franka_rebuild_fallen_dominoes_free 0.0.1 (from 0.0.0 at 0%)
+Change: I replaced the do-nothing placeholder (0% dev, all timeouts) with a phase program that re-lays every lying domino flat at a staging spot with its long axis along +y, then pinches it near its top end and carries it to upright (R1 = Rz(yaw)·Rdᵀ·R0). It places far spots first and finally pushes the back domino.
+The biggest fix for the ik_failure/collision wall was my own Panda IK sent as joint targets, with a tool offset calibrated at runtime, a clearance-to-fixtures check that picks tilt, finger sign and yaw per domino, and an integral term on the hand position error.
+For dominoes whose fingers open along x it opens only slightly, lifts 6 cm, then opens fully, which stopped the hand knocking down the previously placed neighbour.
+I also treat a domino as standing if R[2,2] > 0.8.
+Dev success 
+Why it still fails / next: The 4 remaining dev failures (seeds 100003, 100015 and two others) are all tagged collision and run to the 8000-step limit without success. In them the later stand attempts on domino_1/domino_2, the last and most crowded spots, end in grasp_slip/grasp_miss and left_finger/right_finger-table or hand-domino contacts, as the last events show. I believe a domino placed near its neighbour tips or gets bumped on back-off, and the re-grasp then fails. I have not confirmed that cause, and the table-finger contacts may come from a low hover during re-laying. Occasional link3/link4/link6-frame_post_back contacts also remain when the elbow swings toward +y for dominoes near y=+0.2. The next attempt should log which phase each failed attempt ends in, add a post-release check that nudges a leaning domino upright instead of re-grasping it, and make the elbow-clearance term in the IK stronger.
+Gate: ACCEPTED (passes paired gate vs 0.0.0: +40/-0 p=9.09e-13 < 0.1)
+
+## franka_rebuild_fallen_dominoes_free 0.0.1 (from 0.0.0 at 0%)
+Change: 
+Why it still fails / next: (no FAILURES.md written)
+Gate: ACCEPTED (passes paired gate vs 0.0.0: +38/-0 p=3.64e-12 < 0.1)
+
+## franka_rebuild_fallen_dominoes_free 0.0.2 (from 0.0.1 at 76%)
+Change: I stopped the carry-failure case (the "carryfail" exception) from raising and ending the episode. It now logs the failure and falls through to the existing release-and-retry path, which allows up to 8 attempts per domino. Dev success was 90% (27/30) before and 90% after. The three exceptions in the 50-seed gate run were the ones this targets. On dev the one exception seed (100025) now fails as a collision instead, so the rate did not change. The version is 0.0.2.
+Why it still fails / next: The remaining dev failures (seeds 100018, 100022 and 100025) are all collisions during the stand-one-domino phase. Seeds 100018 and 100025 show repeated grasp_slip and grasp_miss events, followed by a hand or link7 collision with a neighbouring domino. Seed 100022 is an elbow (link3) collision with the back frame post. The gate-run carryfail logs show the carry hover pose is marginal for dominoes near x≈0.43-0.54, y≈0.02: the hand ends 1-3 cm from the domino with the wrong tilt. Next attempt: check IK reachability and clearance for every candidate grasp (finger direction, yaw, tilt) and skip candidates whose cost is high. Also add a retry that re-lays the domino flat at the staging spot after a slip.
+Gate: REJECTED (no significant gain vs 0.0.1: +2/-0 p=0.25 (alpha 0.1))
+
+## franka_rebuild_fallen_dominoes_free 0.0.2 (from 0.0.1 at 76%)
+Change: I changed the "carryfail" case, where the hand cannot reach the carry-to-upright pose within the timeout. It no longer raises and ends the episode. It now releases the domino and marks it, so the next attempt first re-lays it flat at the staging spot (at most twice) and then retries. The version is 0.0.2.
+This targets the 3 exception failures in the gate run (seeds 28, 32, 33, 42). Dev success was 90% (27/30) before and 90% after, so there is no measurable gain.
+On dev, the one exception seed (100025) now fails as a collision instead. The remaining failures are collisions on seeds 100018, 100022 and 100025.
+Why it still fails / next: The remaining dev failures (seeds 100018, 100022, 100025) are all tagged collision and run to the 8000-step limit during the stand-one-domino phase. Seed 100018 shows repeated grasp_slip events followed by link7-domino_4 contact. Seed 100022 shows link3-frame_post_back (elbow) contacts and then finger-table contacts after grasp_miss. The gate-run carryfail logs show the hand stopping 1-3 cm from the domino with the approach axis far from the planned one (zh=[0.41,0.77,-0.49] vs z1=[0.34,0,-0.94]), so the wrist rotation to upright did not complete for dominoes near x 0.43-0.54, y about 0.02. Re-laying after a carryfail did not change the dev rate, so I could not confirm the staged retry fixes it. The next attempt should check IK reachability of the place orientation for each candidate before the grasp, and re-lay or nudge a domino after a grasp_slip, since a slipped domino ends up where the neighbouring domino or the post blocks the next grasp.
+Gate: ACCEPTED (passes paired gate vs 0.0.1: +4/-0 p=0.0625 < 0.1)
+
+## franka_rebuild_fallen_dominoes_free 0.0.4 (from 0.0.3 at 84%)
+Change: I only bumped the version to 0.0.4; the behaviour is unchanged. I tried raising MAX_ATTEMPTS per domino from 6 to 9, which targets the collision failures that run to the 8000-step limit. Dev success was 90% (27/30) before and 90% (27/30) after, with the same three seeds failing, so I reverted it. The remaining failures are elbow and hand collisions during the stand phase, and a retry budget does not fix them. No real improvement was found.
+Why it still fails / next: The remaining dev failures (seeds 100018, 100022, 100025) are all tagged collision and run to the 8000-step limit during the stand-one-domino phase. Seed 100018 shows repeated grasp_slip events on domino_1 and then a link7-domino_4 contact. Seed 100022 shows link3-frame_post_back elbow contacts, then finger-table contacts after grasp_miss. Seed 100025 shows hand-domino_3 contacts. I know this from the dev_eval event lists, and a larger attempt cap (6 to 9) changed nothing. The next attempt should log the phase at each collision, and it should score the arm and hand clearance of each candidate grasp before committing. It should also re-lay or nudge a domino after a grasp_slip so the next grasp starts from a clean pose.
+Gate: REJECTED (no significant gain vs 0.0.3: +0/-0 p=1 (alpha 0.1))
+
+## franka_rebuild_fallen_dominoes_free 0.0.4 (from 0.0.3 at 84%)
+Change: I set the version to 0.0.4 and tried widening the arm-link clearance margin in `_clear_pen` from 0.05 to 0.08 m. This targets the elbow and link6 collisions with shelves and posts. Dev success was 90% (27/30) before and 90% (27/30) after, with a different set of three failing seeds, so there was no gain and I reverted the margin. The final behaviour is unchanged from 0.0.3, and only the version differs. No real improvement was found.
+Why it still fails / next: The remaining failures are all tagged collision and run to the 8000-step limit during the stand-one-domino phase (`_stand`). Typical events are link6/link4-shelf or frame_post contacts (elbow swing for dominoes at y≈+0.14 to +0.2) and repeated grasp_slip/grasp_miss followed by hand-domino or link7-domino contacts (seeds 100018, 100025 and gate seeds 4, 20, 23, 25, 27, 38). I know this from the dev_eval and REPORT.md event lists. Raising the arm clearance margin from 0.05 to 0.08 only moved which seeds fail (100003 failed, 100018 passed), so the planner's IK/clearance scoring is not the lever. The next attempt should log the phase at each collision, nudge or re-lay a domino after a grasp_slip, and limit the retry loop so one stuck domino cannot consume the whole step budget.
+Gate: REJECTED (no significant gain vs 0.0.3: +0/-0 p=1 (alpha 0.1))
+
+## franka_rebuild_fallen_dominoes_free 0.0.4 (from 0.0.3 at 84%)
+Change: I set the version to 0.0.4 and changed the retry order in `_main`. It now picks the unfinished domino with the fewest attempts, where before it always retried the first unfinished domino. This targets collision failures where one stuck domino uses the whole 8000-step budget. Dev success was 90% (27/30) before and 90% (27/30) after, with the same seeds failing (100018, 100022, 100025). So there was no measurable gain.
+Why it still fails / next: The remaining failures are all tagged collision and run to the 8000-step limit during `_stand`, the grasp, carry and upright phase. The dominoes involved lie at y≈+0.14 to +0.2 or near the posts. Seeds 100022 and 100025 show repeated link3/link4/link6 contacts with frame_post_back and shelf_3, and seeds 100018 and 100025 show grasp_slip and grasp_miss followed by hand-domino contacts. I know this from the dev_eval event lists. Reordering retries across dominoes (0.0.4) did not change which seeds fail, so the cause is the arm configuration of the first grasp-and-carry, not the retry order. The next attempt should log the phase at each collision. It should also reject candidates whose carry path swings link3-link6 near the post or shelf, using a wider clearance check along the whole carry path rather than only at the waypoints. Finally it should re-lay a domino after a grasp_slip.
+Gate: REJECTED (no significant gain vs 0.0.3: +2/-2 p=0.688 (alpha 0.1))
+
+
+## HARDWARE lab Franka, measured on the real arm (2026-11-30 and 2026-12-07): read before changing the skill
+This round's env is the LAB TWIN (skillforge.real.lab_twin), not the plain sim the earlier rounds used. It adds what the real lab arm does: a slow gripper (closes 5-8 control steps late), a 20 N force stop that ends the trial, and the tool speed limit.
+- Late gripper, observed on the real arm: on 2026-11-30 the hand reached the domino within 1 mm (hand at x 0.625, y 0.103, z 0.028; domino estimated at 0.626, 0.104), then started lifting while the fingers were still 62 mm open (80 mm = fully open). The grasp missed. Before lifting, wait until the MEASURED gripper width has stopped shrinking and is near the domino's width, not a fixed number of steps.
+- Front virtual wall (franka-interface, not the task file): the robot stops itself when the hand goes too far out. On 2026-11-30 it stopped with the hand at x 0.659. Keep the hand at x <= 0.62 and |y| <= 0.37 at all times, including during the final push.
+- Camera vs arm, measured 2026-12-07 by touching four lying dominoes in guide mode: x agrees within -4..+9 mm (x was along each domino's long axis), y reads 1-4 mm higher on the arm than in the camera, every time. Grasps must tolerate about 5 mm of position error.
+- Real camera sees lying-flat dominoes well (800-1000 depth points each, positions repeat within 1 mm between frames). A domino under the hand can be hidden from the camera: do not depend on seeing it again while the hand is over it.
+- Real dominoes: 50.87 x 25.6 x 16.2 mm, 24 g (task: 50.7 x 25.1 x 15.7 mm). Real arm runs will use --speed 0.05 m/s (half the default).
+- Lab-twin check of four_dominoes_v0.0.3 (the starting point of this run), seed 0: failed after 1272 steps with collision:link6-shelf_3, collision:link7-domino_1 and safety:force. It did restand domino_3 and domino_4.
+Why it still fails / next: fix the shelf_3 collision and the force stop first, then make every lift wait for the measured gripper closure.
+
+## CORRECTED TWIN of the new lab arm (2026-12-07, evening): the env from here on
+Task tasks/franka_rebuild_fallen_dominoes_lab.json = the free task with the REAL cell: three shelves on the robot's RIGHT (tops 0.145 / 0.343 / 0.542 m, y -0.28..-0.45, x -0.20..0.61), ONE shelf on the LEFT (top 0.125 m, y +0.31..+0.45), frames behind both (y +-0.455, 0.62 m tall), table x 0..0.745 and y +-0.55, real domino 50.87 x 25.6 x 16.2 mm, 24 g. Env: skillforge.real.lab_twin:make_env_bashful = the measured gripper of this arm: fingers start ~0.3 s after a close command and close at ~39 mm/s (80 -> 16 mm takes ~2 s), and the reported gripper width only refreshes every 7 steps (0.35 s), so a width that has not changed for one or two steps does NOT mean the fingers stopped.
+four_dominoes_v0.0.3 on this twin, seeds 0-9: 0/10. grasp_miss 5 (lifts before the fingers have closed), collision:link7-shelf_left 1, collision:link6-shelf_left 1, collision:link6-shelf_2 1, collision:hand-domino_1 2.
+Why it still fails / next: wait for the gripper: after a close command, hold still until the reported width is at or below the domino's thickness/width plus a few mm AND has stayed there for at least 8 steps (or ~2.5 s have passed), before lifting; open the same way before moving away. Keep links 6/7 away from the LEFT shelf at 0.125 m (the old task had nothing there) when picking from the left start area (y ~ +0.12..+0.21).
+## franka_rebuild_fallen_dominoes_lab 0.1.1 (from 0.1.0 at 0%)
+Change: I replaced the fixed 25/14/10-step gripper waits with `_grip`, which holds still until the measured finger width has settled (closed below 32 mm and still for 9 steps, or open to the commanded width), because the lab gripper closes late and slowly and the old skill lifted with open fingers (grasp_miss).
+I added an exact test of the 20 cm-wide hand body against every other domino, standing ones weighted most, in `_clear_pen`. I also added a third pinch tilt (0.8), wider arm/hand margins to the thin shelves (ARM_M 0.11, HAND_M 0.045, weight 3), and a hold at 12 mm above the table while the held domino is not aligned with its spot.
+These target the collision failures, where the hand body knocked a just-stood neighbour or the links hit shelf_2, shelf_3 and shelf_left.
+Dev success went from 0% 
+Why it still fails / next: The remaining 6/30 dev failures (seeds 100002, 100009, 100011, 100019, 100022, 100028) are mostly collision tags during the carry/place of domino_2 and domino_3. They are elbow/forearm contacts (link4/link5-shelf_2/shelf_3) when a domino lies near the right shelves, and finger-table or hand-domino contacts right after a `restood`/`grasp_slip` event pair at release, as the event lists show.
+The release-time finger-table contact (100028, 100019) suggests the hand still presses down or drags the domino while the fingers open, which I did not resolve. The next attempt should log the phase at the force stop and check the wrist height and approach axis during release and backoff.
+It should also score the whole carry path, not only waypoints, against the right shelves, and re-lay right-side dominoes at the staging spot first. Results are single dev runs with about 10 points of noise.
+Gate: ACCEPTED (passes paired gate vs 0.1.0: +27/-0 p=7.45e-09 < 0.1)
+
+## franka_rebuild_fallen_dominoes_lab 0.1.2 (from 0.1.1 at 54%)
+Change: I made no behavioural change: 0.1.2 is 0.1.1 with only the version bumped, because both experiments failed to help. Deeper pinch (HOLD_OFF 0.016 to 0.021), aimed at grasp_slip, gave 23/30 (77%) against the 24/30 (80%) baseline, which is within noise. Wider shelf clearance (ARM_M 0.15, HAND_M 0.06, FIX_W 6), aimed at the shelf collisions, dropped dev success to 15/30 (50%) and added finger-table collisions after grasp_slip. Both were reverted. Dev success is 80% before and 80% after, since the shipped code is identical to 0.1.1.
+Why it still fails / next: The remaining dev failures (seeds 100002, 100009, 100011, 100019, 100022, 100028) are mostly collision tags, and I know this from the dev_eval event lists. Two patterns recur: link4/link5/link6 touching shelf_2 or shelf_3 during the carry or place of a domino that lies near the right shelves, and a `grasp_slip` event followed by left/right_finger-table contact and a force stop on the retry. The slip-then-finger-table pattern points at the retry after a slip, where the hand descends onto a domino that has moved or tilted, and at release. I did not fix this, and widening shelf margins made it worse (50%), apparently because it pushes the planner to grasps that need more wrist reach and slip more. The next attempt should log the phase at the force stop. It should also re-observe the domino and re-plan with a lower, slower final descent after any grasp_slip, and score the whole carry path against the right shelves instead of only waypoints.
+Gate: REJECTED (no significant gain vs 0.1.1: +0/-0 p=1 (alpha 0.1))
+
+## franka_rebuild_fallen_dominoes_lab 0.1.2 (from 0.1.1 at 54%)
+Change: I made no behavioural change: 0.1.2 equals 0.1.1 with the version bumped (the release-height threshold is now tied to BOTTOM_AIM, which gives the same 0.008 value). I tried releasing the domino 6 mm higher (BOTTOM_AIM 0.004 to 0.010) to avoid finger-table contact at release. It gave 22/30 (73%) against the 24/30 (80%) baseline on this run, so I reverted it. The target was the collision tags that follow a grasp_slip, and it did not help. Dev success is 80% before and 80% after.
+Why it still fails / next: The remaining dev failures (seeds 100002, 100009, 100011, 100019, 100022, 100028) are collision or grasp_slip tags, and the dev_eval event lists show they start at a `grasp_slip` on domino_2 or domino_3 during the lift or carry phase. The retry after a slip then ends in link4/link5-shelf_2/shelf_3 contact (seeds 100009, 100011) or finger-table contact (100022, 100028), followed by a safety:force stop. Releasing the domino 6 mm higher did not remove the finger-table contacts (100028 and 100022 failed identically), so the contact is probably on the retry descent onto a domino that has moved or tilted, not at release. The next attempt should log the phase at the force stop. It should also re-observe and re-plan after any slip, descend more slowly onto the re-observed domino, and score the whole carry path against the right shelves.
+Gate: REJECTED (regression: +0/-2 p=1 seeds vs best 0.1.1)
+
+## franka_rebuild_fallen_dominoes_lab 0.1.2 (from 0.1.1 at 54%)
+Change: I made no behavioural change: 0.1.2 is 0.1.1 with only the version bumped.
+I tried a 10-step settle hold after the grip and a slower lift (step 0.015 to 0.008 m), aimed at grasp_slip during lift.
+It gave 23/30 (77%) against the 24/30 (80%) baseline on the same dev seeds, which is within noise, so I reverted it.
+Dev success is 80% before and 80% after, since the shipped code behaves like 0.1.1.
+The remaining failures are collisions and slips that earlier rounds also failed to fix, so I did not repeat their experiments.
+Why it still fails / next: The remaining dev failures (seeds 100002, 100009, 100010, 100011, 100019, 100022, 100028) are collision or grasp_slip tags in the lift, carry and retry phases of `_stand` for domino_2 and domino_3. I know this from the dev_eval event lists, which show a `grasp_slip` followed by link4/link5-shelf_2/shelf_3 contact or finger-table/hand-domino contact, then `safety:force`.
+A slower lift with a settle hold did not change this (23/30 against 24/30), so the slip is probably not caused by lift acceleration. The retry after a slip is the likelier culprit, because it descends onto a domino that has moved or tilted while `self.sm` still holds the old smoothed position.
+The next attempt should reset `self.sm` from the raw observation at the start of every `_stand` retry, and descend slowly onto the re-observed domino. It should also log `self.phase` at the force stop and score the whole carry path against shelf_2 and shelf_3. It should not retry deeper pinch, wider shelf margins, a higher release or a slower lift, which all failed.
+Gate: REJECTED (no significant gain vs 0.1.1: +0/-0 p=1 (alpha 0.1))
+
+## franka_rebuild_fallen_dominoes_lab 0.1.2 (from 0.1.1 at 54%)
+Change: I made no behavioural change: 0.1.2 is 0.1.1 with only the version bumped.
+I tried re-seeding the smoothed object positions (`self.sm`) from the raw observation at the start of every `_stand`, aimed at the stale position after a grasp_slip retry (the fix the last attempt proposed).
+It gave 24/30 (80%) on the dev seeds, the same as the 0.1.1 baseline of 24/30 (80%), with the same failure types, so I reverted it.
+Dev success is 80% before and 80% after.
+Deeper pinch, wider shelf margins, a higher release, a slower lift and this re-seeding have now all failed, so the slip is probably not caused by stale state.
+Why it still fails / next: The remaining dev failures (seeds 100002, 100009, 100019, 100021, 100022, 100028) are grasp_slip or collision tags, and the dev_eval event lists show they start with a `grasp_slip` on domino_2, domino_3 or domino_4 during the lift or carry phase of `_stand`.
+Several slips come right after `restood:domino_N`, so the hand may be disturbing an already-placed neighbour or the slip event may fire on the wrong object; I have not confirmed which.
+After a slip the retry ends in link4/link6-shelf_2/shelf_3 contact (100009, 100021) or finger-table contact (100028), then `safety:force`.
+Re-seeding `self.sm` from the raw observation before each retry gave 24/30, the same as the baseline, so stale smoothed position is not the cause.
+The next attempt should log the phase and which object the slip event names, check whether the slip is the hand brushing a standing neighbour during the carry, and plan the carry path against standing dominoes and shelves, not just waypoints.
+It should not retry deeper pinch, wider shelf margins, a higher release, a slower lift or the `sm` re-seed.
+Gate: REJECTED (no significant gain vs 0.1.1: +0/-0 p=1 (alpha 0.1))
+
+## camera twin check of lab_cell 0.1.1 (before this run)
+lab_cell 0.1.1 (27/50 on the lab twin, true poses) scores 0/10 on the camera twin (seeds 0-9: collision 8-9, grasp_slip 1-2), with the old and the new domino estimator alike: the failures come from running on the camera's estimates and the camera twin's timing, not from the lab-twin physics. On the lab twin the same seeds give 4/10 (0 sim_artifact, 1-2 grasp_slip, 4 and 7 collision, 5 dropped).
+
+## franka_rebuild_fallen_dominoes_lab 0.1.1 (from 0.1.0 at 0%)
+Change: I made no behavioural change: skill.py is 0.1.1 with only unused, default-off parameters (HOLD_SIDE, DZ_SIDE, TILT_SIDE) added, because none of my experiments raised the dev success rate. The target was the first-grasp `grasp_slip`: in dev seeds 100002, 100004 and 100005, the first domino taken (domino_4) lies on its long side (scatter face=2) and slips out of the fingers on the lift, so the lift check reports a miss with the finger width at 12 mm (the 16 mm thickness) and the domino left on the table.
+Three variants for side-lying dominoes all failed: pinching at the centre (0.0254 instead of 0.0094 m from the centre), a grasp height 5 mm lower (finger-table force stops at 125-146 steps) or 2 mm lower, and a steeper 0.8 rad tilt only.
+Dev success is 0/30 before and 0/6 after on a 6-seed s
+Why it still fails / next: The first domino taken (domino_4, the farthest spot) fails at the lift phase of `_stand` when it lies on its long side (scatter face=2, z about 0.014): in seeds 100002, 100004 and 100005 a temporary diagnostic showed the fingers closed to 12 mm (the 16 mm thickness) but the lifted hand left the domino on the table (d=0.107, Pz=0.014), and the events show `grasp_slip` then `grasp_miss`. Face-1 (flat) first dominoes in seeds 100000 and 100001 are carried correctly (the domino stays 1 cm from the expected hand-relative position down to the lowering phase), so the slip is specific to pinching the thin side. The failures that follow are the retry collisions (left_finger/hand-table, link4/link6-shelf_2/shelf_3, hand-shelf_left), the dominoes at y +0.13..+0.21 near the left shelf, and a force stop after the slip.
+I tried the pinch at the domino centre, a 5 mm and a 2 mm lower grasp (5 mm gives finger-table force stops) and a steeper 0.8 tilt for side-lying dominoes, with no change in the six-seed runs. The next attempt should log true contact (width over time during the close and first 10 lift steps) for a side-lying domino, and consider toppling it flat with the closed gripper before picking it, rather than pinching its thin side. It should also use a slower, symmetric finger close, since one finger touching first may push and tip the tall domino.
+Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
+
+## franka_rebuild_fallen_dominoes_lab 0.1.1 (from 0.1.0 at 0%)
+Change: I made no behavioural change: skill.py stays at 0.1.1 with one default-off option (FREEZE). The target was the first-grasp `grasp_slip` followed by shelf/table collisions, which are the only failures in dev. I tried holding the domino estimate fixed while the hand is within 7 cm and below 10 cm, in case the hand hides the domino from the camera. The 12-seed run gave exactly the same events and step counts as the baseline, so occlusion is not the cause and I turned it off. Dev success is 0% (0/30 baseline, 0/12 with the change) before and 0% after.
+Why it still fails / next: All 30 dev seeds fail with collision tags, and most start with a `grasp_slip` on the first domino taken (domino_4, or domino_1), after the lift phase of `_stand`; later tags (hand-shelf_left, link6-shelf_2, left_finger-table) follow the slip or the retry. I know this from the dev_eval event lists, and from EARLIER_FAILURES.md, which shows the same skill scoring 27/50 on the lab twin with true poses and 0/10 on the camera twin. That points at the camera estimates and the camera twin's timing, not at the grasp geometry. Freezing the estimate near the hand changed nothing (identical events and step counts), so occlusion is not it. The next attempt should log the estimated against the true domino pose and yaw at the close, and compare the camera twin's latency and refresh rate with what `_goto` and `_grip` assume. It should also change the grasp point and yaw using the estimate error it measures, not just the nominal offsets.
+Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
+
+## franka_rebuild_fallen_dominoes_lab 0.1.1 (from 0.1.0 at 0%)
+Change: skill.py (version "0.1.1") now differs from 0.1.0 in the `_stand` descent: the last 3 cm are descended at 4 mm per step instead of 10 mm, and the hand waits 6 steps before closing, so the gripper reaches the domino slowly and its measured state settles.
+It targets the first-grasp grasp_slip and the finger-table/hand-table collisions that follow it.
+It loads and runs under ./dev_eval, but the dev success rate is 0/6 before and 0/6 after (6 seeds only), so I have no evidence it helps; failure tags are still all collision.
+A 5 mm higher grasp (GRASP_DZ 0.009) also gave 0/6 and was reverted.
+The remaining cause is probably the camera twin's domino estimates (the skill scores 27/50 on the lab twin), which I have not measured.
+Why it still fails / next: All 6 dev seeds I ran (100000-100005) fail with collision tags, and in most of them the event list starts with a grasp_slip or grasp_miss on the first domino taken (domino_4, domino_3 or domino_1) in the lift/carry phase of `_stand`, followed by link/hand contact with shelf_2, shelf_3 or shelf_left, or finger-table contact, and a safety:force stop.
+The same skill scores 27/50 on the lab twin with true poses (EARLIER_FAILURES.md), so the cause is probably the camera twin's domino estimates or timing, not the grasp geometry; raising the grasp height by 5 mm (0/6) did not change that.
+I have not measured estimate-versus-true pose at the close, so this is an inference.
+The next attempt should log the estimated and true domino pose and the gripper width over time at close and lift, and plan the grasp from the estimate error it sees (for example average several observations before descending and re-check after the close).
+It should also re-observe and re-plan after any slip rather than retry on the old plan, and it should not repeat deeper pinch, lower or higher grasp, tilt, wider margins, slower lift or estimate freezing.
+Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
+
+
+## measured 2026-12-09 (by hand, not an agent round): why the camera twin fails
+Logged the estimated vs true pose of every domino at each gripper close, lab_cell 0.1.1, camera twin seed 3 (`runs/diag.py`).
+- The start estimates are good: 0.0-0.7 mm, axis within 1.4 deg, class right for all four (flat, flat, flat, side).
+- The first grasp (domino_4, on its side) closes 10 mm from its centre, grasps, then slips at the lift (step 291). Same as on the lab twin; there the skill re-sees the domino and retries.
+- On the camera twin the domino's RECORD then rode up with the hand: estimate 111, 223, 328, 431 mm above the table at the next closes, all `grasp_miss` on air. Cause (perception, not the skill): `DominoTablePerception._holding` booked a hold whenever the finger width passed through the domino-width band (19.6-30.6 mm), and the slow gripper passes through it on every close, also on nothing. Each empty close re-booked the hold and the lift carried the record up.
+- **Fixed in `real/dominoes.py`**: a new hold is booked only once the width has been steady (5 readings within 1 mm) inside the band, and closing below the band counts as a slip, so the next measurement re-finds the domino at once. Tests: `test_closing_on_nothing_passes_the_width_band_without_holding`.
+- After the fix, seed 3 re-grasps domino_4 on the table (record back at dz +0.1 mm), but it slips again. Then two records jump 10-30 cm to a wrong patch (a slipped domino assigned to the nearest unseen record), and the run ends in `safety:force`. So the remaining camera-twin failures are (1) the side-lying first grasp slipping (also on the lab twin: seeds 1, 2, 28) and (2) loose-patch reassignment after slips.
+- Next for the skill: after a slip, wait for a fresh measurement (hand above `clear_z`, 1-2 s) before going back; never aim at a record that moved more than 5 cm since the last measurement without a second sighting. Don't repeat: deeper pinch, lower or higher grasp, steeper tilt, wider margins, slower lift, `sm` re-seed, estimate freezing (all tried, no change).
+
+## REAL ARM TRIAL 1, 2026-12-09, lab_cell_0.1.1 (registered as 0.1.0), seed 3, 0.05 m/s: wrist singularity, e-stopped
+Session runs/real/20261209-135012-hw-franka_rebuild_fallen_dominoes_lab (lab PC). The camera found domino_3 lying flat at (0.361, -0.135) (close to the base, on the robot's right); the hand went straight above it (13 cm), waited 4 s, then descended. From step ~167, with the fingertips still 3-6 cm ABOVE the domino, the arm shook: the joint commands for j5 and j7 flipped in opposite directions every step, each at the safety joint-speed cap (0.05 rad/step), while j6 rose 2.73 -> 3.05 rad (towards pi, where the j5 and j7 axes line up: wrist singularity), j1 swung 0.6 rad with the hand nearly still, and j4 was 0.3-0.4 rad from its limit. The operator pressed the e-stop; RealEnv's 20 N force stop fired at the last step (197). No collision with the shelves; the fingers had not touched the domino when it started.
+The twins do NOT show this: the hardware dry run of seed 3 has 80 such j5/j7 opposite jumps and j6 up to 3.47 rad and still succeeds, because the sim arm follows any command; the real arm cannot.
+Why it still fails / next: never let joint 6 approach pi (keep it below ~2.8 rad) or joint 4 near its limit while descending to a grasp; for dominoes close to the base (x < ~0.42) grasp with less hand tilt, or turn the hand (yaw) so the wrist stays away from that pose, or slide/rotate the domino further out first. A twin rule that ends an episode on repeated j5/j7 opposite jumps (or j6 > ~2.9 rad) is needed so the forge sees this failure.
+
+## WRIST GUARD (2026-12-09, after real trial 1): the twin now fails what made the real arm shake
+lab_twin:make_env_bashful (and the camera twin, and the real runner) end the episode with `ik_failure:wrist_singularity` when joint 6 reaches 2.90 rad or joints 5 and 7 flip against each other (safety.WristGuard). Replayed on the real trial-1 recording it stops the arm at step ~170, as the shaking began. lab_cell_0.1.1 on this twin, seeds 0-29: 0/30 (wrist_singularity 21, grasp_slip 8, collision 1): it routinely tilts the wrist past j6 2.9 (up to 3.47 rad) when grasping lying dominoes. The real robot cannot follow commands there; the skill must reach every grasp, carry and stand-up with joint 6 below 2.9 rad (obs.qpos[5]), e.g. by choosing the hand yaw/tilt per domino with that constraint (the skill already has a kinematics check: add j6 to it), approaching dominoes near the base from further out, or nudging them outward first.
+Why it still fails / next: keep obs.qpos[5] < 2.85 rad with margin at every step; check it in the plan, not only at the end.
+## franka_rebuild_fallen_dominoes_lab 0.1.1 (from 0.1.0 at 0%)
+Change: The gate failures were all `ik_failure:wrist_singularity` (joint 6 reaching 2.90 rad), which the skill caused by planning pinch, relay and push poses without looking at j6.
+I added a j6 penalty (soft limit 2.65 rad, weight 25) to the candidate cost in `_plan` and `_relay`, so high-j6 plans cost more than STAGE_COST and trigger the existing re-lay at the staging spot.
+In `_relay` I added a 0.3 or 0.5 rad hand lean, either sign, to the candidate hands, and the closed-gripper push now leans back 0.4 rad toward the robot. Both lower j6 near the base.
+A hard clamp of j6 at 2.72 or 2.85 gave 0/30, and standing dominoes end-for-end (e=-1) cleared the wrist guard but fails because the env judges toppling by the body z axis; I reverted both.
+Dev success went from 0/30 (0%, all wrist_singularity) to
+Why it still fails / next: The 12 remaining dev failures (seeds 100001, 100002, 100005, 100007, 100010, 100017, 100018, 100019, 100021, 100022 and two more) are mostly link3/link4/link6 contacts with shelf_2 and shelf_3 (collision tag, 8) in the relay and carry phases of dominoes lying near the right shelves, as the dev_eval event lists show.
+Three seeds (100002, 100010, 100022) still reach j6 >= 2.90 (ik_failure) after such a collision or retry; the runtime IK in `act` can wander to a different j6 than the plan, which the plan-time penalty cannot see.
+Grasp_slip (100005, 100007, 100019) follows `restood`, as in earlier rounds, and I did not address it.
+Next attempt: apply the j6 limit at runtime (null-space bias of j6 toward 2.3 in `_ik`, not a hard clamp, which gave 0/30), and score the whole carry path against shelf_2/shelf_3 instead of waypoints.
+Gate: ACCEPTED (passes paired gate vs 0.1.0: +29/-0 p=1.86e-09 < 0.1)
+
+
+## REAL ARM TRIAL 2, 2026-12-09, lab_cell_0.1.2, seed 28, 0.05 m/s: franka-interface's bottom wall ended the skill
+Session runs/real/20261209-150308-hw-franka_rebuild_fallen_dominoes_lab. No wrist trouble (j6 1.79 rad) and no contact (|F| < 3.5 N, gripper still open 80 mm): while the hand came down to its first lying domino, tilted 69 deg from straight down for the pinch, the robot itself ended the skill ("robot_ended_skill"). franka-interface (control PC) checks joint frames 2-7 and the FLANGE against virtual walls: front x 0.75, sides y +-0.47, bottom z -0.015, top z 1.25, back x -0.46, with margins 0.11, 0.11, 0.08, 0.08, 0.07, 0.07 m (joints 2-7) and 0.10 m (flange). The flange reached z 0.084 (< -0.015 + 0.10): the bottom wall. With the hand tilted by t from vertical, the flange is only ~0.107*cos(t) above the fingertips: at 69 deg about 4 cm, so a pinch at a lying domino's height puts the flange under 8.5 cm.
+The twin now has these walls (lab_twin:make_env_bashful, franka_walls=True: `ik_failure:franka_wall`). lab_cell_0.1.2 on it, seeds 0-29: 0/30 (franka_wall 17, grasp_slip 13).
+Why it still fails / next: keep the FLANGE (the `hand` body, 0.107 m past link7) at z >= 0.09 m and every joint frame 2-7 >= 0.07-0.11 m from all six walls at every step. A pinch at table height then needs the hand within ~45 deg of vertical (0.107*cos(45 deg) = 0.076 m + fingertip height) — the steep 1.0-1.35 rad tilts of lessons L003/L005 are not allowed on this arm. Stand a lying domino up another way: e.g. a near-vertical pinch on its long edge, push it against something, or tip it in two steps; and the wrist guard still applies (j6 < 2.9 rad).
+## franka_rebuild_fallen_dominoes_lab 0.1.1 (from 0.1.0 at 0%)
+Change: I modelled franka-interface's virtual walls in the skill (`wall_deficits`, which checks joint frames 2-7 and the flange). The planner penalises any pose within 10 mm of a wall margin, and `act` shifts the commanded tool point back inside if a solved pose would cross a wall margin plus 4 mm. I also lowered the pinch tilt from (1.2, 0.95, 0.8) to (0.62, 0.55, 0.7) rad, the only window where the flange stays above z 0.085 m both at the table-height grasp (needs cos t large) and at the upright place (needs sin t large).
+This targets the `ik_failure:franka_wall` stops (flange near the bottom wall) behind 49/50 gate and 30/30 dev failures; the fix also exposed three more problems, which I fixed too. The IK's damped null-space projector left 5-11 mm residuals that the planner scored as unreachabl
+Why it still fails / next: No dev failure is a franka_wall stop any more; the remaining 16/30 are collision 9, object_dropped 4 and ik_failure 3 (wrist_singularity), from the final dev_eval event lists.
+The collisions are mostly link6 (and link4) against shelf_2/shelf_3 on the robot's right, in the carry, retry and re-lay moves of domino_4/domino_3 after a `grasp_slip`, because the planner scores only six waypoints and the runtime path between them (including `_release_up` from a half-rotated hand) is never checked against the shelves.
+The object_dropped cases (seeds 100007, 100010, 100015, 100019) are `safety:force` stops 270-580 steps in, right after `grasp:domino_4` with all four dominoes starting fallen. A t=12.5 s snapshot puts similar seeds in the carry with j6 at 2.76-2.77 (just under the new 2.80 cap), so the likely cause is the capped IK distorting the pose while the held domino swings near the table. Tracking the domino's observed height in the re-lay put-down did not change these seeds, so the force does not come from the re-lay.
+The 3 wrist_singularity failures reach j6 2.93-2.98 after a link6-shelf_2 contact, so the collision pushes the wrist and the target cap cannot stop it.
+Next: penalise j6 > 2.6 at the carry's interpolated orientations and pick the carry rotation direction (or the place yaw) that keeps j6 low, check the whole carry and retreat path against shelf_2/shelf_3, and log the phase at each force stop (obs.contact_force is None in this env, so use a phase history).
+Gate: ACCEPTED (passes paired gate vs 0.1.0: +16/-0 p=1.53e-05 < 0.1)
+
+## franka_rebuild_fallen_dominoes_lab 0.1.2 (from 0.1.1 at 32%)
+Change: I made two changes (version 0.1.2). First, `_relay` now skips any staging spot within 7.5 cm of another domino (`_stage_free`), and there are five more staging spots to choose from. All four `object_dropped` dev seeds (100007, 100010, 100015, 100019) ended with a 20 N force stop while the held domino was being put down at a staging spot that another lying domino already occupied, as a time snapshot showed. Second, the planner's IK in `_plan` and `_relay` now uses the same j6 cap (2.80 rad) that `act` applies at runtime. Before, plans counted on wrist poses the runtime refused, and the capped runtime solve then drifted the arm toward the right shelves (seed 100016: the hover never converged, ee reached y −0.19, then link6–shelf_2 contact). Dev success went from 14/30 (47%) to 19/30 with the
+Why it still fails / next: The 6 remaining dev failures are all tagged collision: 4 begin with link6–shelf_2 contact (seeds 100000, 100008, 100018, 100019) and 2 with link3/link4–shelf_3 contact after a grasp_miss retry (100007, 100011). I know this from the dev_eval event lists.
+A phase probe showed that when the skill places or backs off from a domino that started on its side, the hand approach axis points +y (zh ≈ [0, 0.8, −0.6]). That puts the wrist at y −0.19 to −0.22 and z 0.19–0.26, between shelf_1 (z 0.14) and shelf_2 (z 0.34) on the robot's right.
+The fk wrist-centre, frame-7 and flange points never came within 5 cm of a shelf box, yet link6 still touches shelf_2. So the real link6 mesh reaches further than the points `_clear_pen` samples, and the 0.11 m ARM_M margin around those points barely costs anything (d ≈ 0.10 m).
+Penalising a +y place approach (choosing the mirrored yaw-π place) removed every link6–shelf_2 cause but traded those seeds for finger–table and link4–shelf_3 failures: weight 4 gave 23/30 and weight 1.5 gave 24/30, the same as without it, so I reverted it.
+The next attempt should model link6 as a ~0.09 m capsule around the wrist centre and the j7 housing, and score the place, backoff and rise path (interpolated, not only waypoints) against shelf_1 and shelf_2.
+For the shelf_3 elbow seeds, it should cap how high the elbow (link3/link4) may rise during the retries that follow a grasp_miss.
+Gate: ACCEPTED (passes paired gate vs 0.1.1: +22/-6 p=0.00186 < 0.1)
+
+## REAL ARM TRIAL 3, 2026-12-09, lab_cell_0.1.3 (Opus round 1 on the walls+wrist twin), seed 20, 0.05 m/s: held dominoes released, then a sweep into the right shelf
+Measured (arrays of runs/real/20261209-162046-hw-*; records reconstructed by hand):
+- No wall stop, no wrist shake: both earlier real failures are gone.
+- The first grasp of domino_4 HELD it: finger width 8.0 mm, steady through the 11 cm lift. Then the skill opened on purpose. Its lift check (`P[2] < 0.03` on the observed domino) uses the CAMERA estimate, and on the real arm the estimate of a held domino rides with the hand only if `DominoTablePerception._holding` books a hold, which needs a finger width of 19.6-30.6 mm. This arm read 8.0 mm (7.9 and 7.5 mm at later closes on a domino), so the record stayed on the table and the skill dropped a domino it was holding. The lab twin hands the skill TRUE object poses, so the forge never met this.
+- After the drop the estimator's records swapped (domino_2's record jumped to domino_4's old spot), and three closes were on air (width 0-7.5 mm). domino_1 was then held at 9.3 mm and slipped out during the carry towards y +0.19.
+- The estimator then reported domino_1 at (0.255, -0.216), a ghost next to the right shelves. The skill swept the hand there at up to 0.37 m/s and the contact force reached 31 N at the lowest right shelf.
+- The `--speed 0.05` tool limit applied only to ee-mode actions; this skill sends joint targets, so only the 1 rad/s joint cap was in force. FIXED in the safety layer: joint targets now obey the tool-speed limit too (`safety:ee_speed`). Expect motions on the real arm to take longer than in the sim forge.
+- Placement: the depth image shows all four dominoes ~16 mm tall (lying flat); seed 20 wanted domino_2/3/4 on the narrow side (25.6 mm tall). The skill was told the seed's faces.
+Next: plan and check grasps from what the CAMERA reports, not true poses (forge on the camera twin). Do not decide "missed" from the estimate alone when the finger width shows something between the fingers (above ~4 mm and steady). Never move towards an estimate near the shelves (y < -0.2) without re-measuring it. Keep every move clear of shelf_1 at the slower real speed.
+
+## CAMERA TWIN from here on (2026-12-09, after real trial 3)
+This run uses skillforge.real.camera_twin:make_env_bashful: the lab cell, this arm's gripper, wrist guard and franka walls, PLUS the calibrated D415 at 1280x720 and the real DominoEstimator / DominoTablePerception. obs.objects is what the camera reports, as on the real arm, not the true poses. The seed is the walls run's best (lab twin 32/50). Real trial 3 showed the skill releasing a domino it held because the camera estimate said the domino was still on the table; decide from everything the observation gives (finger width included), and do not move towards an estimate you have not re-measured near the shelves.

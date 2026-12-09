@@ -1,0 +1,57 @@
+{
+  "id": "L007-plan-with-a-soft-wrist-joint-6-penalty-a",
+  "title": "Plan with a soft wrist-joint-6 penalty and lean the hand back near the base",
+  "topic": "control",
+  "failure_signature": [
+    "ik_failure"
+  ],
+  "trigger": "ik_failure:wrist_singularity (joint 6 >= 2.90 rad) on a Panda with a hand pitched toward straight down near the base (x < 0.5 m)",
+  "precondition": "Check obs.qpos[5] at the failing step, or run the planner's IK and print q[5] for each waypoint: if it exceeds 2.7 rad, this applies.",
+  "strategy": "Add a cost term to every candidate grasp, carry and push pose: weight * max(0, q6 - 2.65), using the same IK that checks reachability. Make that cost push the plan over the re-stage threshold so awkward dominoes are re-laid at a better heading. Give the straight-down relay hand and the closed-gripper push a 0.3-0.5 rad lean toward the robot, which lowers j6 near the base. Do not hard-clamp j6 in the IK (0/30), and do not stand the object end-for-end to dodge the limit if success is judged on the object's body axis.",
+  "code": "J6_SOFT = 2.65\nJ6_W = 25.0\ncost += self.J6_W * max(0.0, q[5] - self.J6_SOFT)  # per waypoint in _plan and _relay\ns_, c_ = np.sin(0.4), np.cos(0.4)\nzp = np.array([-s_, 0.0, -c_])\nRp = np.stack([np.cross([0, 1.0, 0], zp), [0, 1.0, 0], zp], axis=1)  # push hand leans back",
+  "params": {
+    "J6_SOFT": 2.65,
+    "J6_W": 25.0,
+    "PUSH_TILT": 0.4,
+    "RELAY_TILT_MAX": 0.5
+  },
+  "source": {
+    "robot": "franka_panda",
+    "task_id": "franka_rebuild_fallen_dominoes_lab",
+    "skill": "lab_cell_0.1.1",
+    "parent_version": "0.1.0",
+    "version": "0.1.1",
+    "gate": {
+      "n": 50,
+      "both": 0,
+      "best_only": 0,
+      "cand_only": 29,
+      "neither": 21,
+      "p_value": 1.862645149230957e-9
+    },
+    "success_before": 0.0,
+    "success_after": 0.58,
+    "heldout": null,
+    "real": null,
+    "diff": "--- lab_cell_0.1.1@0.1.0\n+++ lab_cell_0.1.1@0.1.1\n@@ -115,4 +115,9 @@\n     STOP_AFTER = None\n     DEBUG_PHASE = None\n+    J6_SOFT = 2.65  # wrist guard trips at j6 2.90; penalise plans that approach it\n+    J6_W = 25.0\n+    DBG6 = False\n+    RELAY_TILT = (0.0, 0.3, 0.5)\n+    PUSH_TILT = 0.4\n     HL = 0.025368  # domino half length\n     BOTTOM_AIM = 0.004\n@@ -326,5 +331,5 @@\n                 self.others.append((Pm + grid @ Rm.T, self.W_UP if up else self.W_LIE))\n         best = None\n-        for e in (1,):\n+        for e in (1,):  # e=-1 would stand it upside down: the env judges toppling by the body z axis\n             for fs in (1, -1):\n                 for yaw in (0.0, PI):\n@@ -363,4 +368,5 @@\n                             cost += 3.0 * float(np.sum(np.maximum(0.0, 0.3 - lim)))\n                             cost += 0.3 * float(np.linalg.norm(q - self.qn))\n+                            cost += self.J6_W * max(0.0, q[5] - self.J6_SOFT)\n                         if best is None or cost < best[0]:\n                             best = (cost, dict(e=e, g=g, Rh=Rh, Rd=Rd, Rd1=Rd1, t=t, eend=eend, ok=ok, cost=cost))\n@@ -397,7 +403,8 @@\n             ax[2] = 0.0\n             ax /= np.linalg.norm(ax)\n-            for fs in (1, -1):\n+            for fs, tl, ts in [(a, b, c) for a in (1, -1) for b in self.RELAY_TILT for c in ((1, -1) if b > 0 else (1,))]:\n                 yh = fs * ax\n-                zh = np.array([0.0, 0.0, -1.0])\n+                u = np.cross(yh, np.array([0.0, 0.0, 1.0]))\n+                zh = np.cos(tl) * np.array([0.0, 0.0, -1.0]) + np.sin(tl) * ts * u\n                 Rh = np.stack([np.cross(yh, zh), yh, zh], axis=1)\n                 Rp = rz(delta) @ Rh\n@@ -413,4 +420,5 @@\n                     lim = np.minimum(q - _QLO, _QHI - q)\n                     cost += 3.0 * float(np.sum(np.maximum(0.0, 0.3 - lim)))\n+                    cost += self.J6_W * max(0.0, q[5] - self.J6_SOFT)\n                 if best is None or cost < best[0]:\n                     best = (cost, Rh, Rp)\n@@ -511,4 +519,6 @@\n         if self.obs.gripper_width < 0.004 or np.linalg.norm(P - ee) > 0.05 or P[2] < 0.03:\n             self.log.append(f\"miss w={self.obs.gripper_width:.3f} d={np.linalg.norm(P - ee):.3f} z={P[2]:.3f}\")\n+            if self.DBG6:\n+                self.fatal = f\"liftmiss {n} ee={np.round(ee,3).tolist()} dom={np.round(P,3).tolist()} w={self.obs.gripper_width:.3f} Rz={np.round(Rn[:,2],2).tolist()} log={self.log[-3:]}\"\n             yield from self._grip(0.0)\n             yield from self._goto(ee + np.array([0, 0, 0.06]), Rn, 0.0, tol=0.01, rtol=1.0)\n@@ -535,4 +545,6 @@\n             self.carryfailed.add(n)\n             self.log.append(f\"carry fail {n}\")\n+            if self.DBG6:\n+                self.fatal = f\"carryfail {n} ee={np.round(ee_,3).tolist()} dom={np.round(self.obs.objects[n].pos,3).tolist()} w={self.obs.gripper_width:.3f} j6={self.obs.qpos[5]:.2f} Rz={np.round(Rc_[:,2],2).tolist()} hov={np.round(hov,3).tolist()} log={self.log[-3:]}\"\n             yield from self._release_up(n)\n             return\n@@ -561,4 +573,6 @@\n                 cnt = 0\n             if not held_ok():\n+                if self.DBG6:\n+                    self.fatal = f\"lowerslip {n} it={it} ee={np.round(ee,3).tolist()} dom={np.round(P,3).tolist()} ct={np.round(ct,3).tolist()} w={self.obs.gripper_width:.3f} atilt={atilt:.2f} j6={self.obs.qpos[5]:.2f}\"\n                 break\n             if atilt > 1e-6:\n@@ -612,5 +626,8 @@\n         ee, Rc = self._cur()\n         yield from self._goto(np.array([ee[0], ee[1], 0.2]), Rc, 1.0, tol=0.01, rtol=1.0)\n-        Rp = self.Rdown\n+        # lean the closed hand back toward the robot: straight down near the base needs j6 ~ 2.8\n+        s_, c_ = np.sin(self.PUSH_TILT), np.cos(self.PUSH_TILT)\n+        zp = np.array([-s_, 0.0, -c_])\n+        Rp = np.stack([np.cross(np.array([0.0, 1.0, 0.0]), zp), np.array([0.0, 1.0, 0.0]), zp], axis=1)\n         P = self.sm[last]\n         yield from self._goto(lambda: np.array([self.sm[last][0] - 0.07, self.sm[last][1], 0.15]), Rp, 1.0, tol=0.01, rot=0.1)\n@@ -650,6 +667,21 @@\n             yield from self._stand(todo)\n         self.phase = \"push\"\n+        if False:\n+            st = []\n+            for m in self.order:\n+                o = self.obs.objects[m]\n+                st.append(f\"{m}:{np.round(o.pos,3).tolist()} r22={qmat(np.asarray(o.quat,float))[2,2]:.2f} att={self.attempts.get(m,0)}\")\n+            self.fatal = \"prepush \" + \" | \".join(st) + f\" log={self.log[-4:]}\"\n+            yield (self._cur()[0], self._cur()[1], 0.0)\n         yield from self._push()\n         yield from self._wait(100, 1.0)\n+        if self.DBG6:\n+            st = []\n+            for m in self.order:\n+                o = self.obs.objects[m]\n+                Rm = qmat(np.asarray(o.quat, float))\n+                st.append(f\"{m}:{np.round(o.pos,3).tolist()} zax={np.round(Rm[:,2],2).tolist()}\")\n+            self.fatal = \"postpush \" + \" | \".join(st) + f\" ee={np.round(self.obs.ee_pos,3).tolist()}\"\n+            yield (self._cur()[0], self._cur()[1], 1.0)\n         if self.DBG and self.DBGSTAGE == 4:\n             st = []\n@@ -695,3 +727,5 @@\n         q0 = np.asarray(obs.qpos, float)[:7]\n         q, _, _ = self._ik(p, R, q0, iters=10)\n+        if q[5] > 2.8 and self.DBG6:\n+            self.fatal = f\"j6 {q[5]:.2f} q0j6={q0[5]:.2f} phase={self.phase} cmdp={np.round(p,3).tolist()} ee={np.round(obs.ee_pos,3).tolist()} log={self.log[-3:]}\"\n         return Action(mode=\"joint\", joint_targets=q, gripper=float(np.clip(g, 0.0, 1.0)))\n",
+    "created_at": "2026-12-09T19:39:53+00:00"
+  },
+  "agent_scope": {
+    "kind": "robot",
+    "robot": "franka_panda"
+  },
+  "agent_reason": "The 2.90 rad limit comes from the Panda's wrist (joints 5 and 7 aligning at j6 = pi) and from this twin's guard; other arms have different singular joints and limits.",
+  "structural_scope": "code",
+  "scope": null,
+  "scope_method": "",
+  "scope_checks": [],
+  "status": "proposed",
+  "verification": null,
+  "grades": [],
+  "replaces": null,
+  "limits": [],
+  "shown_to": [],
+  "history": [
+    "2026-12-09T19:39:53+00:00 proposed from franka_panda/franka_rebuild_fallen_dominoes_lab 0.1.1"
+  ]
+}

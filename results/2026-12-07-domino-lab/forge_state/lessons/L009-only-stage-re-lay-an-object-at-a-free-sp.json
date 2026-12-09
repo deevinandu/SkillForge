@@ -1,0 +1,56 @@
+{
+  "id": "L009-only-stage-re-lay-an-object-at-a-free-sp",
+  "title": "Only stage (re-lay) an object at a free spot",
+  "topic": "place",
+  "failure_signature": [
+    "object_dropped",
+    "collision"
+  ],
+  "trigger": "A re-lay or staging move puts the held object down at a fixed table spot, and the episode ends in a force stop at the put-down while another loose object lies near that spot.",
+  "precondition": "List the observed positions of every other loose object before choosing the staging spot.",
+  "strategy": "Keep a list of candidate staging spots instead of one. Before planning a re-lay, drop every candidate whose centre is within (half-length of the held object + half-length of the other object + ~2.5 cm) of any other object's observed centre, standing or lying. Then score the remaining candidates as before (reachability, clearance). If none is free, skip staging and handle the object where it lies. Lowering the held object onto another object presses it against the table and trips a force limit on a stiff position-controlled arm.",
+  "code": "def _stage_free(self, n, sx, sy):\n    for m in self.order:\n        if m == n or m not in self.obs.objects:\n            continue\n        pm = self.sm[m]\n        if np.hypot(pm[0] - sx, pm[1] - sy) < self.STAGE_CLEAR:\n            return False\n    return True\n\n# in _relay:\nfor sx, sy in self.STAGE_PTS:\n    if not self._stage_free(n, sx, sy):\n        continue\n    ...  # plan and score this staging spot",
+  "params": {
+    "stage_clear": 0.075,
+    "n_stage_points": 10.0
+  },
+  "source": {
+    "robot": "franka_panda",
+    "task_id": "franka_rebuild_fallen_dominoes_lab",
+    "skill": "lab_cell_0.1.2",
+    "parent_version": "0.1.1",
+    "version": "0.1.2",
+    "gate": {
+      "n": 50,
+      "both": 10,
+      "best_only": 6,
+      "cand_only": 22,
+      "neither": 12,
+      "p_value": 0.0018595829606056213
+    },
+    "success_before": 0.32,
+    "success_after": 0.64,
+    "heldout": null,
+    "real": null,
+    "diff": "--- lab_cell_0.1.2@0.1.1\n+++ lab_cell_0.1.2@0.1.2\n@@ -103,5 +103,5 @@\n class Scratch:\n     name = \"scratch\"\n-    version = \"0.1.1\"\n+    version = \"0.1.2\"\n     WALL_PLAN = 0.010  # extra margin past franka-interface wall margins when planning\n     WALL_RUN = 0.004  # extra margin for the runtime guard in act()\n@@ -133,5 +133,7 @@\n     STAGE_X = 0.38\n     # staging spots for re-laying; the further-out ones keep the wrist (j6) low with a near-vertical hand\n-    STAGE_PTS = ((0.38, 0.0), (0.38, 0.09), (0.38, -0.09), (0.47, 0.13), (0.47, -0.13))\n+    STAGE_PTS = ((0.38, 0.0), (0.38, 0.09), (0.38, -0.09), (0.47, 0.13), (0.47, -0.13),\n+                 (0.38, 0.05), (0.38, -0.05), (0.43, 0.10), (0.43, -0.10), (0.33, 0.0))\n+    STAGE_CLEAR = 0.075  # min distance from a staging spot to any other domino's centre\n     RELAY_GAIN = 5.0  # re-lay only if the staged plan is at least this much cheaper\n     carryfailed_now: set = set()\n@@ -142,4 +144,5 @@\n     J6_W = 25.0\n     J6_RUN = 2.80  # runtime cap on j6 targets (wrist guard at 2.90)\n+    PLAN_CAP = True  # plan IK uses the same j6 cap as act()\n     DBG6 = False\n     DBGJ = False\n@@ -214,4 +217,12 @@\n         pe, Re, _, _ = self._ee_from_q(q)\n         return q, float(np.linalg.norm(p - pe)), float(np.linalg.norm(rotvec(R @ Re.T)))\n+\n+    def _hi_plan(self):\n+        \"\"\"Plan with the same j6 cap that act() enforces, so a plan never relies on a wrist pose the\n+        runtime IK will refuse (the capped runtime solve then trades position for orientation and the\n+        arm drifts toward the right shelves).\"\"\"\n+        hi = _QHI.copy()\n+        hi[5] = self.J6_RUN if self.PLAN_CAP else _QHI[5]\n+        return hi\n \n     def _clear_pen(self, q, parts_out=False):\n@@ -400,5 +411,5 @@\n                         info = []\n                         for pt_, Rt_ in poses:\n-                            q, ep, er = self._ik(pt_, Rt_, q, iters=40)\n+                            q, ep, er = self._ik(pt_, Rt_, q, iters=40, hi=self._hi_plan())\n                             if self.DBGJ:\n                                 info.append(f\"{q[5]:.2f}/\" + \",\".join(f\"{v:.1f}\" for v in self._clear_pen(q, True)))\n@@ -417,4 +428,15 @@\n \n     # ------------------------------------------------------------------ behaviours\n+    def _stage_free(self, n, sx, sy):\n+        \"\"\"A staging spot is usable only if no other domino lies (or stands) within STAGE_CLEAR of it:\n+        putting the held domino down onto another one presses it into the table (20 N force stop).\"\"\"\n+        for m in self.order:\n+            if m == n or m not in self.obs.objects:\n+                continue\n+            pm = self.sm[m]\n+            if np.hypot(pm[0] - sx, pm[1] - sy) < self.STAGE_CLEAR:\n+                return False\n+        return True\n+\n     def _relay(self, n, cur_cost=None):\n         \"\"\"Top-down pinch the lying domino and re-lay it at the staging pose (good for standing).\n@@ -431,4 +453,6 @@\n         bs = None\n         for sx, sy in self.STAGE_PTS:\n+            if not self._stage_free(n, sx, sy):\n+                continue\n             for psi in (PI / 2, -PI / 2, PI, 0.0):\n                 dl = (psi - head0 + PI) % (2 * PI) - PI\n@@ -461,5 +485,5 @@\n                 cost = 0.0\n                 for pt_, Rt_ in poses:\n-                    q, ep, er = self._ik(pt_, Rt_, q, iters=30)\n+                    q, ep, er = self._ik(pt_, Rt_, q, iters=30, hi=self._hi_plan())\n                     if ep > 0.006 or er > 0.06:\n                         cost += 60.0\n@@ -761,5 +785,6 @@\n             self.fatal = (f\"snap t={obs.t:.2f} phase={self.phase} ee={np.round(obs.ee_pos,3).tolist()} \"\n                           f\"zh={np.round(Rq[:,2],2).tolist()} w={obs.gripper_width:.3f} j6={obs.qpos[5]:.2f} \"\n-                          f\"dom4={np.round(obs.objects['domino_4'].pos,3).tolist()} hist={self.hist[-6:]} log={self.log[-3:]}\")\n+                          f\"q={np.round(obs.qpos[:7],2).tolist()} o6={np.round(fk(np.asarray(obs.qpos,float)[:7])[0][5],2).tolist()} \"\n+                          f\"hist={self.hist[-5:]} log={self.log[-2:]}\")\n         if self.DBG and self.DBGSTAGE == 3:\n             for m in self.order:\n",
+    "created_at": "2026-12-09T21:17:07+00:00"
+  },
+  "agent_scope": {
+    "kind": "general",
+    "robot": null
+  },
+  "agent_reason": "It is a scene-occupancy check on the put-down location and does not depend on the arm's kinematics, gripper or controller; any arm that stages objects at fixed spots on a cluttered table can set one down on another object.",
+  "structural_scope": "code",
+  "scope": null,
+  "scope_method": "",
+  "scope_checks": [],
+  "status": "proposed",
+  "verification": null,
+  "grades": [],
+  "replaces": null,
+  "limits": [],
+  "shown_to": [],
+  "history": [
+    "2026-12-09T21:17:07+00:00 proposed from franka_panda/franka_rebuild_fallen_dominoes_lab 0.1.2"
+  ]
+}

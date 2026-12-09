@@ -4,6 +4,32 @@ Branch `track/domino-lab`. Read this whole page before changing anything. Two jo
 **A0 + A. tonight, on a laptop:** the skill forge on the corrected twin (A0, start it first), and a perception lesson library for the domino estimator (A, option 2).
 **B. tomorrow morning, in the lab:** one real trial, with `hardware_run.sh`.
 
+## Overnight 2026-12-09 -> 12-10 (laptop), then the morning trial: START HERE
+
+**Real trials on 2026-12-09 (lab PC, seed layouts placed by hand, 0.05 m/s), all failures, each fed back into the twin:**
+1. `lab_cell_0.1.1` seed 3: the wrist shook at j6 ~3 rad (singularity), e-stopped. -> `WristGuard` in the safety layer and the twins.
+2. `lab_cell_0.1.2` seed 28: franka-interface's BOTTOM virtual wall ended the skill (flange 8.4 cm, tilted pinch), no contact. -> franka walls in the twins.
+3. `lab_cell_0.1.3` seed 20: no wall stop, no shake. It HELD domino_4 (finger width 8 mm) and released it on purpose, because the camera estimate said the domino was still on the table; the estimator then swapped records and reported a ghost near the right shelves; the hand swept there at up to 0.37 m/s and hit the lowest shelf (31 N force stop). Also, all four dominoes had been laid FLAT where the seed wanted three on the narrow side.
+   -> fixes (human-owned infrastructure, not the skill): `Safety.limit_joints` now holds JOINT targets to the tool-speed limit (`safety:ee_speed`; it applied only to ee-mode actions); the placement check also compares which face is down (`lying_mismatch`); the trial GIF is downscaled (the runner died writing a 356 MB GIF before saving records, trials 2 and 3; both reconstructed by hand, `reconstructed: true`).
+   -> the skill and the estimator are left to the agents: next skill forge on the CAMERA twin (the skill sees camera estimates, as on the arm), estimator problems (ghosts, a narrow-side domino read as flat) to the perception forge.
+
+**Forge results (lab PC):** Opus on the lab twin with walls + wrist guard: 0.1.2 -> 16/50 -> **32/50** (`skills/lab_cell_0.1.4.py` = that run's best, version renamed). On the CAMERA twin the same skill scores **0/50** (collision 40, ik_failure 7, grasp_slip 3), matching real trial 3. A camera-twin Opus forge from it was running at push time: see `forge_state/STATUS.md`.
+
+**`forge_state/`** = everything the next run needs to continue rather than restart: `best_skill.py` (the best skill so far), `FAILURE_NOTES.md` (the full notes history: sim, lab-cell rounds, all real trials, every agent round), `lessons/` (the 9 lessons, with their verify status). Runs carry this forward via `run_forge.sh`'s `SEED`, `NOTES` and `LESSONS`.
+
+**Laptop, tonight (one command, runs for hours; Opus rounds take 45-90 min on the camera twin, so TIMEOUT=6000):**
+```bash
+cd ~/SkillForge && git checkout track/domino-lab && git pull
+S=results/2026-12-07-domino-lab/forge_state
+ENV=camera MODEL=claude-opus-5-5 ROUNDS=5 TIMEOUT=6000 SEED=$S/best_skill.py:Scratch \
+  NOTES=$S/FAILURE_NOTES.md LESSONS=$S/lessons L=$PWD/runs/forge_camera_night \
+  nohup results/2026-12-07-domino-lab/run_forge.sh > runs/forge_camera_night.log 2>&1 &
+grep "^round" runs/forge_camera_night.log   # progress; round 0 = the seed on 50 camera-twin seeds
+```
+**Morning (laptop, before going to the lab):** take the best version of `runs/forge_camera_night/library/franka_rebuild_fallen_dominoes_lab/`, copy its `skill.py` to `results/2026-12-07-domino-lab/skills/lab_cell_0.2.0.py`, set its class attribute `version = "0.2.0"` (the lab PC already holds 0.1.0, 0.1.2 and 0.1.3: `hardware_run.sh` refuses a version that holds different code), refresh `forge_state/` from `runs/forge_camera_night` (FAILURE_NOTES.md, lib/*.json, best skill), note the scores here, commit, push.
+**Lab:** `git pull`, start the stack, unlock (blue), then `results/2026-12-07-domino-lab/hardware_run.sh "malavikm" results/2026-12-07-domino-lab/skills/lab_cell_0.2.0.py:Scratch <seed>`. The runner says where each domino goes and which face is down, and checks both with the camera; press `f` only if the depth agrees and the estimator does not.
+Only if the camera-twin score is above 0 is a real trial informative; a 0/50 skill will fail as trial 3 did.
+
 ## Tonight (2026-12-09): what to run on the arm, and what the laptop found
 
 **Results of A0 and A (laptop, 2026-12-08/09):**

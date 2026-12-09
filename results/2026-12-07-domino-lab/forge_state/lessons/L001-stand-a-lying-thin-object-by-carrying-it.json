@@ -1,0 +1,203 @@
+{
+  "id": "L001-stand-a-lying-thin-object-by-carrying-it",
+  "title": "Stand a lying thin object by carrying it with a sideways hand",
+  "topic": "place",
+  "failure_signature": [
+    "timeout"
+  ],
+  "trigger": "A flat or side-lying thin box (domino) must end up upright at a spot, and a top-down grasp cannot place it upright.",
+  "precondition": "Check which local axis of the box is vertical (from the observed quaternion) and that the box fits between the fingers across its short horizontal axis.",
+  "strategy": "Pinch the box from above across a short horizontal axis, with the tcp about 1.2 cm from one end of its long axis. Lift. Compute the rigid hand orientation R1 = Rd1 * Rd^T * R0, where Rd is the box rotation at grasp, R0 the hand orientation at grasp, and Rd1 the desired upright box rotation (identity, or yaw by pi). Choose among the candidate R1 the one whose approach axis is horizontal and points forward. Rotate the hand there with bounded slerp steps while moving over the spot. Lower while servoing the observed box xy onto the spot, release, and back off along the approach axis. Then push the top with the closed gripper pointing down.",
+  "code": "R1 = Rd1 @ Rd.T @ R0\nee_to_c = R0.T @ (c - ee_grasp)\ntgt_ee = c_target - R1 @ ee_to_c\nq, ang = _slerp_step(obs.ee_quat, q1, 0.08)\ncmd = obs.ee_pos + d * min(1.0, 0.02 / dist)",
+  "params": {
+    "hold_off": 0.012,
+    "max_step": 0.02,
+    "max_rot": 0.08,
+    "hover_z": 0.16
+  },
+  "source": {
+    "robot": "franka_panda",
+    "task_id": "franka_standup_one_domino_free",
+    "skill": "scratch",
+    "parent_version": "0.0.0",
+    "version": "0.0.1",
+    "gate": {
+      "n": 50,
+      "both": 0,
+      "best_only": 0,
+      "cand_only": 37,
+      "neither": 13,
+      "p_value": 7.275957614183426e-12
+    },
+    "success_before": 0.0,
+    "success_after": 0.74,
+    "heldout": null,
+    "real": null,
+    "diff": "--- scratch@0.0.0\n+++ scratch@0.0.1\n@@ -1,25 +1,276 @@\n-\"\"\"A blank seed for from-scratch runs: there is no program yet.\n-\n-`skillforge forge --from-scratch` starts the repair loop from this, as ASPIRE's actor starts a task\n-by writing its first program (`v00`) from the task and the allowed API, not from a human-written\n-skill. It holds the arm still, so round 0 scores 0 and records the baseline.\n-\n-THIS IS A PLACEHOLDER. Replace the body of `Scratch` with a complete program for the task in\n-task.json: read the TaskSpec in `reset`, act on observations in `act`. Keep the class name.\n+\"\"\"Stand a fallen domino up on its spot by carrying it with the hand turned sideways, then push it over.\n+\n+Pick the domino from above (pinching across its short horizontal axis, near one end of its long\n+axis), carry it to the spot while rotating the hand so the long axis becomes vertical, set it down,\n+release, back off, then sweep the closed gripper through its top in +x so it falls down the lane.\n \"\"\"\n \n from __future__ import annotations\n \n+import numpy as np\n+\n from skillforge.contracts import Action, Observation, TaskSpec\n+from skillforge.skills.grasp import DOWN, quat_to_mat\n+\n+\n+def _mat_to_quat(R: np.ndarray) -> np.ndarray:\n+    t = np.trace(R)\n+    if t > 0:\n+        s = np.sqrt(t + 1.0) * 2\n+        q = np.array([0.25 * s, (R[2, 1] - R[1, 2]) / s, (R[0, 2] - R[2, 0]) / s, (R[1, 0] - R[0, 1]) / s])\n+    else:\n+        i = int(np.argmax(np.diag(R)))\n+        j, k = (i + 1) % 3, (i + 2) % 3\n+        s = np.sqrt(R[i, i] - R[j, j] - R[k, k] + 1.0) * 2\n+        q = np.zeros(4)\n+        q[0] = (R[k, j] - R[j, k]) / s\n+        q[1 + i] = 0.25 * s\n+        q[1 + j] = (R[j, i] + R[i, j]) / s\n+        q[1 + k] = (R[k, i] + R[i, k]) / s\n+    return q / np.linalg.norm(q)\n+\n+\n+def _slerp_step(q0: np.ndarray, q1: np.ndarray, max_ang: float) -> tuple[np.ndarray, float]:\n+    \"\"\"Move q0 toward q1 by at most max_ang radians. Returns (quat, remaining angle).\"\"\"\n+    q0 = q0 / np.linalg.norm(q0)\n+    d = float(np.dot(q0, q1))\n+    if d < 0:\n+        q1, d = -q1, -d\n+    ang = 2 * np.arccos(min(1.0, d))\n+    if ang < 1e-6:\n+        return q1.copy(), 0.0\n+    f = min(1.0, max_ang / ang)\n+    th = ang / 2\n+    q = (np.sin((1 - f) * th) * q0 + np.sin(f * th) * q1) / np.sin(th)\n+    return q / np.linalg.norm(q), ang\n+\n+\n+def _rz(a: float) -> np.ndarray:\n+    c, s = np.cos(a), np.sin(a)\n+    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.0]])\n \n \n class Scratch:\n     name = \"scratch\"\n-    version = \"0.0.0\"\n+    version = \"0.0.1\"\n+\n+    hover_z = 0.16\n+    hold_off = 0.012  # tcp this far from the held end of the domino along its long axis\n+    max_step = 0.02  # metres per command\n+    max_rot = 0.08  # radians per command\n+    max_tries = 4\n \n     def reset(self, task: TaskSpec) -> None:\n         self.task = task\n-        self.log: list[str] = [\"blank seed: no program yet\"]\n+        spec = task.scene.object(task.success.object)\n+        self.obj = spec.name\n+        self.half = np.asarray(spec.size, dtype=float)  # thin, mid, long half extents\n+        self.spot = np.asarray(task.scene.region(\"spot_domino_1\").center, dtype=float)\n+        self.stand_z = float(self.half[2])\n+        self.Rdown = quat_to_mat(DOWN)\n+        self.phase = \"init\"\n+        self.n = 0\n+        self.tries = 0\n+        self.samples: list[np.ndarray] = []\n+        self.plan: dict = {}\n+        self.log: list[str] = []\n+        self.q_down = np.asarray(DOWN, dtype=float)\n+        self.hold_pos = None\n+        self.push_x = None\n+\n+    # ------------------------------------------------------------------ helpers\n+\n+    def _go(self, obs, pos, quat, grip, tol=0.008, ang_tol=0.06, step=None):\n+        \"\"\"Command a bounded step toward (pos, quat). Returns (action, arrived).\"\"\"\n+        pos = np.asarray(pos, dtype=float)\n+        step = self.max_step if step is None else step\n+        d = pos - obs.ee_pos\n+        dist = float(np.linalg.norm(d))\n+        cmd = obs.ee_pos + d * min(1.0, step / dist) if dist > 1e-9 else pos\n+        q, ang = _slerp_step(np.asarray(obs.ee_quat, dtype=float), np.asarray(quat, dtype=float), self.max_rot)\n+        arrived = dist < tol and ang < ang_tol\n+        return Action(mode=\"ee\", ee_pos=cmd, ee_quat=q, gripper=grip), arrived\n+\n+    def _go_seq(self, obs, wps, grip, **kw):\n+        pass\n+\n+    def _next(self, phase):\n+        self.phase, self.n = phase, 0\n+\n+    def _tilt(self, obs):\n+        o = obs.objects[self.obj]\n+        zax = quat_to_mat(np.asarray(o.quat, dtype=float))[:, 2]\n+        return float(np.arccos(np.clip(zax[2], -1, 1)))\n+\n+    def _plan_grasp(self, obs):\n+        o = obs.objects[self.obj]\n+        c = np.mean(self.samples, axis=0)\n+        Rd = quat_to_mat(np.asarray(o.quat, dtype=float))\n+        l = Rd[:, 2].copy()\n+        l[2] = 0.0\n+        l /= max(np.linalg.norm(l), 1e-9)\n+        # which local axis is vertical decides the pinch (thin or mid axis horizontal)\n+        vert = int(np.argmax(np.abs(Rd[2, :])))\n+        a0 = np.arctan2(self.Rdown[1, 0], self.Rdown[0, 0])\n+        psi_base = np.arctan2(l[1], l[0]) - a0\n+        cands = []\n+        for dpsi in (0.0, np.pi):\n+            R0 = _rz(psi_base + dpsi) @ self.Rdown\n+            for Rd1 in (np.eye(3), _rz(np.pi)):\n+                R1 = Rd1 @ Rd.T @ R0\n+                z1 = R1[:, 2]\n+                if abs(z1[2]) > 0.3:\n+                    continue\n+                score = z1[0] - 0.5 * z1[1] + 0.1 * R0[0, 0] + 0.05 * (R0[1, 0])\n+                cands.append((score, R0, R1))\n+        if not cands:\n+            R0 = _rz(psi_base) @ self.Rdown\n+            cands = [(0.0, R0, Rd @ Rd.T @ R0)]\n+        cands.sort(key=lambda c: -c[0])\n+        # the alternative (opposite-yaw) orientations hit IK limits more often: always take the best\n+        _, R0, R1 = cands[0]\n+        l_world = Rd[:, 2]\n+        h = self.hold_off\n+        half_vert = float(self.half[vert])\n+        ee_grasp = c + h * l_world\n+        ee_grasp[2] = half_vert + 0.004\n+        ee_grasp[2] = max(ee_grasp[2], 0.012)\n+        self.plan = dict(R0=R0, R1=R1, q0=_mat_to_quat(R0), q1=_mat_to_quat(R1), ee_grasp=ee_grasp, vert=vert)\n+\n+    # ------------------------------------------------------------------ main\n \n     def act(self, obs: Observation) -> Action:\n-        return Action(mode=\"ee\", ee_pos=obs.ee_pos.copy(), ee_quat=obs.ee_quat.copy(), gripper=0.0)\n+        self.n += 1\n+        p = self.phase\n+        ee = obs.ee_pos\n+        if self.obj not in obs.objects:\n+            return Action(mode=\"ee\", ee_pos=ee.copy(), ee_quat=obs.ee_quat.copy(), gripper=0.0)\n+        opos = np.asarray(obs.objects[self.obj].pos, dtype=float)\n+        hv = self.hover_z\n+\n+        if p == \"init\":\n+            self.samples.append(opos.copy())\n+            if self.n >= 6:\n+                self._plan_grasp(obs)\n+                self._next(\"above\")\n+            return Action(mode=\"ee\", ee_pos=ee.copy(), ee_quat=obs.ee_quat.copy(), gripper=0.0)\n+\n+        P = self.plan\n+        if p == \"above\":\n+            tgt = np.array([P[\"ee_grasp\"][0], P[\"ee_grasp\"][1], hv])\n+            a, ok = self._go(obs, tgt, P[\"q0\"], 0.0, tol=0.01)\n+            if ok or self.n > 150:\n+                self._next(\"down\")\n+            return a\n+        if p == \"down\":\n+            tgt = P[\"ee_grasp\"].copy()\n+            a, ok = self._go(obs, tgt, P[\"q0\"], 0.0, tol=0.004, step=0.01)\n+            if ok or self.n > 120:\n+                self._next(\"close\")\n+            return a\n+        if p == \"close\":\n+            a = Action(mode=\"ee\", ee_pos=P[\"ee_grasp\"].copy(), ee_quat=P[\"q0\"].copy(), gripper=1.0)\n+            if self.n >= 14:\n+                self.z_before = float(opos[2])\n+                self._next(\"lift\")\n+            return a\n+        if p == \"lift\":\n+            tgt = np.array([ee[0], ee[1], hv])\n+            tgt[:2] = P[\"ee_grasp\"][:2]\n+            a, ok = self._go(obs, tgt, P[\"q0\"], 1.0, tol=0.01, step=0.01)\n+            if ok or self.n > 100:\n+                held = np.linalg.norm(opos[:2] - ee[:2]) < 0.05 and opos[2] > 0.05\n+                if held:\n+                    self._next(\"carry\")\n+                else:\n+                    self.tries += 1\n+                    self.samples = []\n+                    self._next(\"reopen\")\n+            return a\n+        if p == \"reopen\":\n+            a = Action(mode=\"ee\", ee_pos=ee.copy(), ee_quat=obs.ee_quat.copy(), gripper=0.0)\n+            if self.n >= 10:\n+                self._next(\"init\")\n+            return a\n+        if p == \"done\":\n+            tgt = np.array([ee[0], ee[1], 0.2])\n+            a, _ = self._go(obs, tgt, self.q_down, 0.0, step=0.01)\n+            return a\n+        h = self.hold_off\n+        # ee pose so that the held domino's centre is at c_t (hand frame offset is rigid)\n+        R0, R1 = P[\"R0\"], P[\"R1\"]\n+        l_world = None\n+        # offset from ee to domino centre in the hand frame is constant: use the planned grasp\n+        ee_to_c_hand = R0.T @ (np.mean(self.samples, axis=0) - P[\"ee_grasp\"]) if self.samples else np.zeros(3)\n+        ee_to_c_hand = R0.T @ (np.array([0, 0, 0.0]) - np.zeros(3)) + ee_to_c_hand\n+        off_final = R1 @ ee_to_c_hand  # ee -> centre, final orientation\n+\n+        if p == \"carry\":\n+            c_t = np.array([self.spot[0], self.spot[1], self.stand_z + 0.06])\n+            tgt = c_t - off_final\n+            a, ok = self._go(obs, tgt, P[\"q1\"], 1.0, tol=0.012, ang_tol=0.08)\n+            if ok or self.n > 250:\n+                self._next(\"lower\")\n+            return a\n+        if p == \"lower\":\n+            # servo the observed domino centre onto the spot while descending\n+            err = np.array([self.spot[0], self.spot[1], 0.0]) - np.array([opos[0], opos[1], 0.0])\n+            err = np.clip(err, -0.01, 0.01)\n+            floor = self.stand_z + 0.002 - off_final[2]\n+            tgt = np.array([ee[0] + err[0] * 0.5, ee[1] + err[1] * 0.5, max(ee[2] - 0.004, floor)])\n+            a, _ = self._go(obs, tgt, P[\"q1\"], 1.0, tol=0.003, step=0.006)\n+            if ee[2] <= floor + 0.002 or self.n > 150:\n+                self.release_at = ee.copy()\n+                self._next(\"release\")\n+            return a\n+        if p == \"release\":\n+            a = Action(mode=\"ee\", ee_pos=self.release_at.copy(), ee_quat=P[\"q1\"].copy(), gripper=0.0)\n+            if self.n >= 14:\n+                self._next(\"back\")\n+            return a\n+        if p == \"back\":\n+            d = P[\"R1\"][:, 2].copy()\n+            d[2] = 0\n+            d /= max(np.linalg.norm(d), 1e-9)\n+            tgt = self.release_at - d * 0.10\n+            a, ok = self._go(obs, tgt, P[\"q1\"], 0.0, tol=0.01, step=0.01)\n+            if ok or self.n > 60:\n+                self._next(\"rise\")\n+            return a\n+        if p == \"rise\":\n+            tgt = np.array([ee[0], ee[1], hv])\n+            a, ok = self._go(obs, tgt, P[\"q1\"], 0.0, tol=0.015)\n+            if ok or self.n > 60:\n+                if self._tilt(obs) > 0.3 or abs(opos[0] - self.spot[0]) > 0.04 or abs(opos[1] - self.spot[1]) > 0.04:\n+                    self.tries += 1\n+                    self.samples = []\n+                    self._next(\"init\" if self.tries < self.max_tries else \"done\")\n+                    self.plan = {}\n+                    if self.phase == \"init\":\n+                        self.plan = {}\n+                else:\n+                    self._next(\"pushpre\")\n+            return a\n+        if p == \"pushpre\":\n+            tgt = np.array([self.spot[0] - 0.09, self.spot[1], hv])\n+            a, ok = self._go(obs, tgt, self.q_down, 1.0, tol=0.012, ang_tol=0.1)\n+            if ok or self.n > 200:\n+                self._next(\"pushdown\")\n+            return a\n+        if p == \"pushdown\":\n+            tgt = np.array([self.spot[0] - 0.09, self.spot[1], 0.042])\n+            a, ok = self._go(obs, tgt, self.q_down, 1.0, tol=0.006, step=0.01)\n+            if ok or self.n > 80:\n+                self._next(\"push\")\n+            return a\n+        if p == \"push\":\n+            tx = min(ee[0] + 0.012, self.spot[0] + 0.07)\n+            tgt = np.array([tx, self.spot[1], 0.042])\n+            a, _ = self._go(obs, tgt, self.q_down, 1.0, tol=0.004, step=0.012)\n+            if self._tilt(obs) > 0.7 or self.n > 120:\n+                self._next(\"done\")\n+            return a\n+        # done: lift away\n+        tgt = np.array([ee[0], ee[1], 0.2])\n+        a, _ = self._go(obs, tgt, self.q_down, 0.0, step=0.01)\n+        return a\n",
+    "created_at": "2026-12-02T00:40:51+00:00"
+  },
+  "agent_scope": {
+    "kind": "robot",
+    "robot": "franka_panda"
+  },
+  "agent_reason": "The sideways-hand reach depends on Franka kinematics: the opposite-yaw orientations hit IK limits and shelf collisions on the right side of the table. Other arms would need other hand orientation choices.",
+  "structural_scope": "code",
+  "scope": {
+    "kind": "robot",
+    "robot": "franka_panda"
+  },
+  "scope_method": "checking",
+  "scope_checks": [],
+  "status": "promoted",
+  "verification": {
+    "seeds": [
+      1000,
+      1029,
+      30
+    ],
+    "attempts_used": 1,
+    "alpha": 0.1,
+    "base_version": "0.0.0",
+    "base_success_rate": 0.0,
+    "attempts": [
+      {
+        "version": "0.0.1",
+        "success_rate": 0.7333333333333333,
+        "paired": {
+          "n": 30,
+          "both": 0,
+          "best_only": 0,
+          "cand_only": 22,
+          "neither": 8,
+          "p_value": 2.384185791015625e-7
+        },
+        "passed": true,
+        "error": ""
+      }
+    ],
+    "verdict": "verified"
+  },
+  "grades": [
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_2_fallen_dominoes_free",
+      "verdict": "useful",
+      "evidence": "Its core recipe (pinch near one end of the long axis, lift, rotate the hand rigidly with R1 = Rd1 Rd^T R0, lower while servoing observed box xy, release, back off along the approach axis, then push the top with the closed gripper) took dev from 0/10 to the first standing dominoes (seed 100000 stood both and toppled). Not copied literally: on this task a horizontal-approach hand hit Franka joint-6 limits and the shelves, so I tilted the grasp (approach 57 deg from vertical, final approach about 33 deg below horizontal) and re-laid awkwardly oriented dominoes at a staging spot first. Final dev 18/30 = 60%.",
+      "library_sha": "be57ccab1c8f",
+      "at": "2026-12-02T03:28:50+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_2_fallen_dominoes_free",
+      "verdict": "useful",
+      "evidence": "0.0.1 is built on it (R1 = Rd1 Rd^T R0, bounded slerp, servoed lowering); dev 60-70% here. Its hold_off/max_rot/max_step values were kept.",
+      "library_sha": "be57ccab1c8f",
+      "at": "2026-12-02T03:31:57+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_2_fallen_dominoes_free",
+      "verdict": "useful",
+      "evidence": "Already implemented in 0.0.1/0.0.2 (R1 = Rd1 Rd^T R0, hold_off 0.012, max_rot 0.08); skill reaches 70% dev. Retuning max_rot to 0.04 gave 33% and 0.14 gave 50% on the same 30 dev seeds, so 0.08 is a good value.",
+      "library_sha": "be57ccab1c8f",
+      "at": "2026-12-02T03:33:57+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_3_fallen_dominoes_free",
+      "verdict": "useful",
+      "evidence": "The rigid-hand relation R1 = Rd1 Rd^T R0 worked: 'restood:domino_3' appeared on 5/6 dev seeds (100000,100002..100005) with tilt 0 and pinch 1.2-1.6 cm from the end. It does not cover side-lying dominoes (needed a separate push to flatten) or the shelf/arm collisions on the right side (y<-0.08). Final dev success still 0/10.",
+      "library_sha": "e5e9cacd28d1",
+      "at": "2026-12-02T17:16:57+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_3_fallen_dominoes_free",
+      "verdict": "useful",
+      "evidence": "The skill already implements the rigid carry R1 = Rd1 Rd^T R0, and restood events appear in the logs.",
+      "library_sha": "4c72314af265",
+      "at": "2026-12-03T16:27:03+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_3_fallen_dominoes_free",
+      "verdict": "useful",
+      "evidence": "The rigid R1 carry-to-upright is already in skill.py and restands dominoes (restood events on many dev seeds).",
+      "library_sha": "4c72314af265",
+      "at": "2026-12-03T16:28:45+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_fallen_dominoes_free",
+      "verdict": "useful",
+      "evidence": "The rigid rotation R1 = Rz Rd^T R0 stands the domino on about half of the dev seeds (restood event, 5 to 8 of 12). Recomputing it from the observed hand and domino quaternion after the lift raised the first-domino count from 5/10 to about 8/12 (wrong_placement tags).",
+      "library_sha": "353739ac425e",
+      "at": "2026-12-05T00:43:54+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_fallen_dominoes_free",
+      "verdict": "useful",
+      "evidence": "R1 = Rd1 Rd^T R0 rigid carry-to-upright was the core of the program; domino_x restood events appear on most dev seeds, 26/30 success",
+      "library_sha": "353739ac425e",
+      "at": "2026-12-05T02:10:45+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_fallen_dominoes_free",
+      "verdict": "useful",
+      "evidence": "The existing skill implements it and reaches 90% dev (27/30).",
+      "library_sha": "f3a6f1b7f754",
+      "at": "2026-12-05T03:34:48+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_fallen_dominoes_free",
+      "verdict": "useful",
+      "evidence": "skill already implements it; dev 90%",
+      "library_sha": "f3a6f1b7f754",
+      "at": "2026-12-05T03:39:13+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_fallen_dominoes_free",
+      "verdict": "useful",
+      "evidence": "The existing skill is built on this method and reaches 84-90%.",
+      "library_sha": "f3a6f1b7f754",
+      "at": "2026-12-05T03:47:03+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_fallen_dominoes_lab",
+      "verdict": "useful",
+      "evidence": "Rigid R1 = Rd1 Rd^T Rh is still the core of _stand; after the j6 fix the stands reach cost 3-10 on dev seeds 100000-100007. The skill never stands a domino end-for-end (R22 = -1): the env's toppled direction uses body z, so a flipped stand fails.",
+      "library_sha": "f3a6f1b7f754",
+      "at": "2026-12-09T19:39:53+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_fallen_dominoes_lab",
+      "verdict": "useful",
+      "evidence": "The rigid carry R1 = Rd1 Rd^T R0 is still the core of every one of the 14/30 dev successes; I did not change it.",
+      "library_sha": "f3a6f1b7f754",
+      "at": "2026-12-09T20:36:20+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_fallen_dominoes_lab",
+      "verdict": "useful",
+      "evidence": "The rigid carry-to-upright (R1 = Rd1 Rd^T R0) is unchanged and stands the dominoes in all 24/30 successful dev seeds; none of the remaining failures is in the rotation itself.",
+      "library_sha": "f3a6f1b7f754",
+      "at": "2026-12-09T21:17:07+00:00"
+    }
+  ],
+  "replaces": null,
+  "limits": [],
+  "shown_to": [],
+  "history": [
+    "2026-12-02T00:40:51+00:00 proposed from franka_panda/franka_standup_one_domino_free 0.0.1",
+    "2026-12-02T01:00:13+00:00 verified",
+    "2026-12-02T01:00:13+00:00 scope robot:franka_panda by checking",
+    "2026-12-02T01:00:13+00:00 promoted"
+  ]
+}

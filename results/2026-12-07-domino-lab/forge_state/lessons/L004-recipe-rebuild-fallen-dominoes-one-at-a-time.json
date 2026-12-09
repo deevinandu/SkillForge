@@ -1,0 +1,135 @@
+{
+  "id": "L004-recipe-rebuild-fallen-dominoes-one-at-a-time",
+  "title": "Recipe that rebuilt 2 fallen dominoes (28/50): a per-domino phase machine, then one push",
+  "topic": "strategy",
+  "failure_signature": [
+    "timeout",
+    "ik_failure",
+    "collision"
+  ],
+  "trigger": "Rebuilding N fallen dominoes on their spots and toppling the row on franka_panda, starting from a blank skill.",
+  "precondition": "Dominoes lie flat or on an edge; each has a spot region spot_<name>; shelves and frame posts are near the workspace edges.",
+  "strategy": "This is the full approach of the 2-domino program (scratch@0.0.2, 28/50 gate, 56%), written out so it can be rebuilt for 3 or more dominoes.\n\n1. ORDER. Sort the dominoes by their spot x, far (+x) first, and stand them in that order, so the hand never reaches over a domino it already stood up. The last one in the order (nearest the robot) is the one pushed at the end. Place each domino 6 mm past its spot centre in +x, except the back one, placed 10 mm short (-x). For 3+ dominoes keep the same rule: all but the back one +6 mm, the back one -10 mm.\n\n2. MAIN LOOP (pick_next). Each time, pick the first domino in the order that is not standing (standing means its body z axis has R[2,2] > 0.96). Give each domino at most 8 attempts. When all stand, or a domino runs out of attempts, go to the push.\n\n3. NUDGE dominoes near the side shelves first. If a lying domino's y is outside [-0.115, 0.165], once per domino: closed gripper pointing down with the hand rotated 90 deg about z, hover at 0.12 m on its outer side, drop to z 0.013, sweep in y toward the centre (to y -0.10 or 0.15), rise. This removed many shelf collisions.\n\n4. STAGE awkward dominoes first. If a lying domino's long axis does not point within about 45 deg of +y, pick it with a straight-down hand and re-lay it flat at a staging spot (x 0.38, y 0.07) with its long axis along +y, rotating the hand about z by the needed yaw. Then stand it from there. Each domino is staged at most once.\n\n5. STAND ONE DOMINO (carry-to-upright):\n   - Grasp across a short axis near the TOP end of the long axis: the tcp sits 12 mm in from that end (off = long_axis * (half_length - 0.012)).\n   - Hand approach axis tilted 1.2 rad from straight down toward the held end (L003; 1.0 gave 60%, 0.8 gave 7%). Of the two finger directions and two yaws (0, pi), pick the one with the best score: prefer the hand and final approach axis pointing +x, penalise approach pointing +y, and penalise roll away from the neutral wrist roll at both pick and place (this is what cut ik_failure).\n   - Compute the place orientation rigidly: R1 = Rz(yaw) @ Rd^T @ R0, where Rd is the domino's current rotation and R0 the grasp hand rotation (L001). The domino is then upright when the hand reaches R1.\n   - Phases: hover at z 0.10 above the grasp point with R0; descend in 1 cm steps only once xy error < 6 mm; close for 14 steps; lift to z 0.11; if the gripper closed fully (width < 4 mm) or the domino is more than 6 cm from the hand, it was missed: reopen, rise to 0.18 with the hand down, and retry.\n   - Carry to 9 cm above the place spot while rotating to R1 (move at most 2 cm and 0.08 rad per step; faster or slower both did worse).\n   - Lower while servoing: each step move xy by half the error between the domino's OBSERVED xy and the target (clipped to 6 mm), and z so the domino's bottom approaches 4 mm (clipped to 8 mm). Release only when the bottom is below 8 mm and xy error below 6 mm for 3 steps in a row.\n   - Open for 14 steps, back off 10 cm along the approach axis (not straight up, or the fingers drag it over), rise to 0.2 m, wait 8 steps, then go back to pick_next.\n   - Smooth the observed position (0.6 old + 0.4 new) unless it jumps by more than 2 cm.\n\n6. PUSH. Closed gripper pointing down: hover 7 cm behind the back domino (-x) at z 0.15, drop to z 0.043 at 4 cm behind it, push 3.5 cm past its centre in +x at 12 mm per step, rise.\n\nWhat still failed at 2 dominoes: elbow collisions with the frame post or shelf back, and IK failures at the workspace edges (20 of 22 failures). With more dominoes the spots spread further, so expect more edge cases: check reachability of every spot and consider letting the place yaw and finger choice vary per spot.",
+  "code": "order = sorted(names, key=lambda n: -spot[n][0])  # far first, back one is pushed\nR1 = rz(yaw) @ Rd.T @ R0                           # rigid carry-to-upright\nzh = np.cos(1.2) * np.array([0, 0, -1.0]) + np.sin(1.2) * h0  # tilted approach\n# lower: step_xy = clip(0.5*(target_xy - observed_xy), +-6mm); release when bottom<8mm and xy err<6mm x3",
+  "params": {
+    "tilt": 1.2,
+    "hold_off": 0.012,
+    "hover_z": 0.1,
+    "carry_hover": 0.09,
+    "max_step": 0.02,
+    "max_rot": 0.08,
+    "max_attempts": 8.0,
+    "stage_x": 0.38,
+    "stage_y": 0.07,
+    "nudge_y_lo": -0.115,
+    "nudge_y_hi": 0.165
+  },
+  "source": {
+    "robot": "franka_panda",
+    "task_id": "franka_rebuild_2_fallen_dominoes_free",
+    "skill": "scratch",
+    "parent_version": "0.0.1",
+    "version": "0.0.2",
+    "gate": null,
+    "success_before": 0.0,
+    "success_after": 0.56,
+    "heldout": null,
+    "real": null,
+    "diff": "",
+    "created_at": "2026-12-02T19:40:00+00:00"
+  },
+  "agent_scope": {
+    "kind": "robot",
+    "robot": "franka_panda"
+  },
+  "agent_reason": "Written by hand from the 2-domino program and its round notes, at Malavika's request, to test whether a detailed written recipe transfers to 3 and 4 dominoes.",
+  "structural_scope": "code",
+  "scope": {
+    "kind": "robot",
+    "robot": "franka_panda"
+  },
+  "scope_method": "manual",
+  "scope_checks": [],
+  "status": "promoted",
+  "verification": null,
+  "grades": [
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_3_fallen_dominoes_free",
+      "verdict": "useful",
+      "evidence": "Its carry hover of 0.09 gave 17% against 10% for 0.14 at tilt 1.0, which is within noise.",
+      "library_sha": "4c72314af265",
+      "at": "2026-12-03T16:27:03+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_3_fallen_dominoes_free",
+      "verdict": "useful",
+      "evidence": "The skill follows this recipe and reaches 50% dev (15/30), but the recipe's edge-case ik_failure problems persist.",
+      "library_sha": "4c72314af265",
+      "at": "2026-12-03T16:28:45+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_fallen_dominoes_free",
+      "verdict": "misleading",
+      "evidence": "I followed the order, pinch offset and carry steps, but its edge-domino nudge with a yaw-rotated closed gripper gave ik_failure on 10 of 10 dev seeds under the env's ee-mode IK. Dev stayed at 0/30 with the whole recipe and 4 dominoes.",
+      "library_sha": "353739ac425e",
+      "at": "2026-12-05T00:43:54+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_fallen_dominoes_free",
+      "verdict": "useful",
+      "evidence": "far-first order, +6mm/-10mm offsets, staging, final push and the lowering servo were reused; I replaced the nudge step with always re-laying every domino at a staging spot and added own IK; 0% -> 87% dev (26/30)",
+      "library_sha": "353739ac425e",
+      "at": "2026-12-05T02:10:45+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_fallen_dominoes_free",
+      "verdict": "useful",
+      "evidence": "The existing skill follows this recipe and reaches 90% dev.",
+      "library_sha": "f3a6f1b7f754",
+      "at": "2026-12-05T03:34:48+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_fallen_dominoes_free",
+      "verdict": "useful",
+      "evidence": "matches the existing program structure",
+      "library_sha": "f3a6f1b7f754",
+      "at": "2026-12-05T03:39:13+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_fallen_dominoes_lab",
+      "verdict": "useful",
+      "evidence": "Far-first order, staging re-lay and the closing push are all in the 0.1.1 base and gave the 18/30 once the wrist limit was respected. It says nothing about wrist joint 6, which was the 0% cause.",
+      "library_sha": "f3a6f1b7f754",
+      "at": "2026-12-09T19:39:53+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_fallen_dominoes_lab",
+      "verdict": "misleading",
+      "evidence": "Its tilt 1.2 violates the wall (see L003), and its 'stage awkward dominoes at x 0.38' step hurt here: staging plans cost 72-93 against 24-60 in place (seeds 100000, 100001, 100007), and that wrist-heavy re-lay ended in j6 >= 2.9. Re-laying only when the staged plan is cheaper gave 14/30 against 13/30.",
+      "library_sha": "f3a6f1b7f754",
+      "at": "2026-12-09T20:36:20+00:00"
+    },
+    {
+      "robot": "franka_panda",
+      "task_id": "franka_rebuild_fallen_dominoes_lab",
+      "verdict": "misleading",
+      "evidence": "Its STAGE step re-lays at a fixed staging spot and never checks whether another domino lies there. In this skill (same design) all 4 object_dropped dev seeds (100007, 100010, 100015, 100019) were force stops while putting the domino down onto another domino 0-5 cm from the staging spot; adding an occupancy check took dev from 14/30 to 19/30.",
+      "library_sha": "f3a6f1b7f754",
+      "at": "2026-12-09T21:17:07+00:00"
+    }
+  ],
+  "replaces": null,
+  "limits": [],
+  "shown_to": [],
+  "history": [
+    "2026-12-02T19:40:00+00:00 written by hand from TWO_A 0.0.2 (skill.py + rationale.md) and promoted without blind verification, for the THREE_C variant"
+  ]
+}
