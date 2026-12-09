@@ -40,7 +40,8 @@ FORCE_LIMIT = 20.0  # N, RealEnv's SafetyLimits.force
 
 class LabTwinEnv:
     def __init__(self, task: TaskSpec, grip_delay: int = GRIP_DELAY, force_limit: float = FORCE_LIMIT,
-                 grip_speed: float | None = None, width_period: int = 1, wrist_guard: bool = False, **kwargs):
+                 grip_speed: float | None = None, width_period: int = 1, wrist_guard: bool = False,
+                 franka_walls: bool = False, **kwargs):
         """grip_speed: finger speed (m/s, the opening's rate of change) after the delay; None = as fast
         as the sim's actuator (the original twin). width_period: the observed opening is refreshed every
         this many steps (the lab's gripper state arrives every 0.3-0.4 s). See make_env_bashful."""
@@ -56,6 +57,8 @@ class LabTwinEnv:
         from .safety import WristGuard
 
         self.wrist = WristGuard() if wrist_guard else None
+        # franka_walls: end the episode where franka-interface ends the real skill (safety.FRANKA_WALLS)
+        self.franka_walls = bool(franka_walls)
         self._dt = 1.0 / float(task.control_hz)
         self._max_width = float(task.scene.robot.max_gripper_width)
         self._width = {o.name: 2 * float(o.size[0]) for o in task.scene.objects
@@ -131,6 +134,15 @@ class LabTwinEnv:
             info = copy.copy(info)
             info.events = [*info.events, "safety:force"]
             info.terminated = True
+        if self.franka_walls and not info.terminated:
+            from .safety import franka_wall_violation
+
+            m, d = self.env.model, self.env.data  # Panda bodies link2..link7 sit at joint frames 2-7; `hand` at the flange
+            why = franka_wall_violation([d.xpos[m.body(b).id] for b in ("link2", "link3", "link4", "link5", "link6", "link7", "hand")])
+            if why is not None:
+                info = copy.copy(info)
+                info.events = [*info.events, "safety:franka_wall", f"ik_failure:franka_wall ({why})"]
+                info.terminated, info.success = True, False
         if self.wrist is not None and not info.terminated:
             why = self.wrist.check(obs.qpos)
             if why is not None:
@@ -156,4 +168,4 @@ BASHFUL_GRIP = {"grip_delay": 4, "grip_speed": 0.039, "width_period": 7}  # 2.8 
 def make_env_bashful(task: TaskSpec, **kwargs) -> LabTwinEnv:
     """The lab twin with the new arm's measured gripper (BASHFUL_GRIP) and the real runner's wrist
     guard (2026-12-09: the real arm shook at j6 ~3 rad; the sim arm does not)."""
-    return LabTwinEnv(task, **{**BASHFUL_GRIP, "wrist_guard": True, **kwargs})
+    return LabTwinEnv(task, **{**BASHFUL_GRIP, "wrist_guard": True, "franka_walls": True, **kwargs})

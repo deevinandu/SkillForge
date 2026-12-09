@@ -881,3 +881,17 @@ def test_wrist_guard_flags_j6_near_pi_and_j5_j7_flipping():
     assert any(w and "flipping" in w for w in whys)
     g.reset()  # a steady sweep of both (not alternating) is not a flip
     assert all(g.check(q + [0, 0, 0, 0, 0.03 * k, 0, -0.03 * k]) is None for k in range(8))
+
+
+def test_franka_wall_check_matches_franka_interface_margins():
+    """Real trial 2 (2026-12-09): the flange at z 0.084 m ended the skill (bottom wall -0.015 + 0.10)."""
+    from skillforge.real.safety import franka_wall_violation
+
+    ok = [[0.0, 0.0, 0.33], [0.0, 0.0, 0.33], [0.1, 0.0, 0.5], [0.3, 0.0, 0.5], [0.4, 0.0, 0.4], [0.45, 0.0, 0.3], [0.45, 0.0, 0.2]]
+    assert franka_wall_violation(ok) is None
+    low = [list(p) for p in ok]
+    low[6] = [0.55, 0.03, 0.084]
+    assert "flange" in franka_wall_violation(low) and "bottom" in franka_wall_violation(low)
+    front = [list(p) for p in ok]
+    front[5] = [0.69, 0.0, 0.3]  # joint 7 within 70 mm of x 0.75
+    assert "front" in franka_wall_violation(front)

@@ -101,6 +101,34 @@ class Watchdog:
         return 0.0 if self._last is None else self.clock() - self._last
 
 
+# franka-interface's own virtual walls (control PC iam-bashful, franka-interface/include/franka-interface/
+# termination_handler/termination_handler.h, read 2026-12-09). The bridge runs with ignore_virtual_walls=False,
+# so the robot ENDS the skill when any of joint frames 2-7 or the flange comes closer to a wall than its
+# margin. Real trial 2 (2026-12-09): the flange reached z 0.084 (bottom wall -0.015 + 0.10 margin) with the
+# hand tilted 69 deg to pinch a lying domino, and the robot stopped ("robot_ended_skill"); the twin had no walls.
+FRANKA_WALLS = (  # (name, unit normal, offset): the plane n . p = offset
+    ("front", (1.0, 0.0, 0.0), 0.75),
+    ("left", (0.0, 1.0, 0.0), 0.47),
+    ("right", (0.0, 1.0, 0.0), -0.47),
+    ("bottom", (0.0, 0.0, 1.0), -0.015),
+    ("top", (0.0, 0.0, 1.0), 1.25),
+    ("back", (1.0, 0.0, 0.0), -0.46),
+)
+FRANKA_WALL_FRAMES = ("joint2", "joint3", "joint4", "joint5", "joint6", "joint7", "flange")
+FRANKA_WALL_MARGINS = (0.11, 0.11, 0.08, 0.08, 0.07, 0.07, 0.10)  # m, per frame above
+
+
+def franka_wall_violation(points) -> str | None:
+    """Why franka-interface would end the skill for these frame positions (7x3: joint frames 2-7 and
+    the flange, base frame), or None."""
+    for name, p, margin in zip(FRANKA_WALL_FRAMES, np.asarray(points, dtype=float), FRANKA_WALL_MARGINS):  # noqa: B905
+        for wall, n, c in FRANKA_WALLS:
+            d = abs(float(np.dot(n, p)) - c)
+            if d < margin:
+                return f"{name} {d * 1000:.0f} mm from the {wall} wall (margin {margin * 1000:.0f} mm)"
+    return None
+
+
 class WristGuard:
     """The Panda's wrist near its singular pose: joint 6 close to pi lines the axes of joints 5 and 7
     up, the IK then trades j5 against j7 and its commands flip back and forth. On the lab arm
