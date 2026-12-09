@@ -25,6 +25,8 @@ mkdir -p "$L/lib"
 [ -f "$L/FAILURE_NOTES.md" ] || cp results/2026-12-07-domino-lab/FAILURE_NOTES_seed.md "$L/FAILURE_NOTES.md"
 [ -n "$(ls "$L/lib" 2>/dev/null)" ] || cp results/2026-12-01-domino-lessons/hardware/lessons/*.json "$L/lib/"
 export MUJOCO_GL=${MUJOCO_GL:-egl} SKILLFORGE_FAILURE_NOTES=$L/FAILURE_NOTES.md
+# the camera twin renders with EGL inside the sandbox: the default memory cap breaks it
+export SKILLFORGE_SANDBOX_MAX_MEMORY_GB=${SKILLFORGE_SANDBOX_MAX_MEMORY_GB:-64}
 export SKILLFORGE_SANDBOX_WORKERS=${SKILLFORGE_SANDBOX_WORKERS:-8}
 unset PYTHONPATH
 exec .venv/bin/python -m skillforge.cli forge "tasks/$TASK.json" \

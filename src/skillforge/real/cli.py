@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -242,8 +243,13 @@ def cmd_learn(a: argparse.Namespace) -> None:
     cal = Calibration.model_validate_json(cal_path.read_text()) if cal_path.exists() else None
     a.out = str(session / "learn" / "improver")  # make_improver puts claude-code workspaces beside it
 
+    notes = os.environ.get("SKILLFORGE_FAILURE_NOTES")  # as for `skillforge forge`: earlier failures + fixes
+
     def factory():
-        return make_improver(a.improver, a)
+        imp = make_improver(a.improver, a)
+        if notes and hasattr(imp, "failure_notes"):
+            imp.failure_notes = Path(notes)
+        return imp
 
     learn_from_session(
         session, task, library=SkillLibrary(a.library), make_env=a.env, improver_factory=factory,

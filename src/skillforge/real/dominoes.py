@@ -764,6 +764,7 @@ class DominoTablePerception(TablePerception):
         self.tip_tol, self.grip_margin, self.yaw_tol = tip_tol, grip_margin, yaw_tol
         self.moved_down, self.down = 0.02, 0.9  # m, rad: see _apply
         self.hand_clear = 0.055  # m: see _hidden_by_hand
+        self.settle = 5  # width readings within 1 mm before a new hold is booked: see _holding
         self._camera_pos: np.ndarray | None = None
         self.base: dict[str, np.ndarray] = {}  # name -> where it last stood upright (its base for a lean)
         self._grasp_q: tuple[np.ndarray, np.ndarray] | None = None  # (hand, domino) orientation at the grasp
@@ -772,10 +773,22 @@ class DominoTablePerception(TablePerception):
         super()._reset_state()
         self._grasp_q = None
         self.base = {}
+        self._widths: list[float] = []
 
     def _holding(self, obs) -> bool:
+        """Closed on a domino's width, and (for a new grasp) the fingers have stopped there. The
+        slow gripper passes through the width band on every close, also on nothing: booking a hold
+        then lifted the record with the hand, and the skill went on grasping air 11-43 cm above the
+        domino (camera twin, 2026-12-09). Closing below the band is a slip: the record is re-found
+        on the next measurement."""
         w = 2 * float(self.inner.radius)
-        return w - self.grip_margin < float(obs.gripper_width) < w + self.slack
+        self.empty = w - self.grip_margin
+        g = float(obs.gripper_width)
+        self._widths = (self._widths + [g])[-self.settle:]
+        band = w - self.grip_margin < g < w + self.slack
+        if self.held is not None:
+            return band
+        return band and len(self._widths) == self.settle and max(self._widths) - min(self._widths) < 0.001
 
     def _detect(self, obs):
         frame = self.frames.capture(self.camera)

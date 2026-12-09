@@ -4,6 +4,33 @@ Branch `track/domino-lab`. Read this whole page before changing anything. Two jo
 **A0 + A. tonight, on a laptop:** the skill forge on the corrected twin (A0, start it first), and a perception lesson library for the domino estimator (A, option 2).
 **B. tomorrow morning, in the lab:** one real trial, with `hardware_run.sh`.
 
+## Tonight (2026-12-09): what to run on the arm, and what the laptop found
+
+**Results of A0 and A (laptop, 2026-12-08/09):**
+- A0, skill forge on the corrected lab twin: **`skills/lab_cell_0.1.1.py` (class `Scratch`) scores 27/50 = 54% (95% CI 40-67%) on `lab_twin:make_env_bashful`, seeds 0-49; `four_dominoes_v0.0.3` scored 0/50.** It waits for the slow gripper to close (measured finger width) and keeps wider margins to the shelves. Failures: collision 15, grasp_slip 5, object_dropped 2, sim_artifact 1. That clears the gate above ("clearly beats 0/10").
+  - Seeds 0-34 on the lab twin: succeed 3, 6, 8, 9, 10, 11, 14, 16, 17, 18, 20, 22, 26, 30, 32; fail 0, 1, 2, 4, 5, 7, 12, 13, 15, 19, 21, 23, 24, 25, 27, 28, 29, 31, 33, 34.
+- **Caveat, read it: on the camera twin (what the arm sees through the D415) the same skill scored 0/10 (seeds 0-9) and 0/50 in a 4-round camera forge.** One cause was found and fixed on 2026-12-09 (below); the rest is a slip of the first, side-lying domino at the lift, then shelf/table collisions on the retries. So expect tonight's real trial to fail at the first grasp or the retry; it is still the best thing to run, and its session is what `learn` needs.
+- A, perception library: `src/skillforge/real/dominoes.py` is now the library's estimator (`perception_lessons/`, `domino_score.py`, `domino_perception_forge.py`): camera twin held-out frames 62% -> 89% good, phantoms 541 -> 6, real probe frame 4/4. Revert with `git checkout 30dbd7f -- src/skillforge/real/dominoes.py` if it misbehaves on the real camera.
+- 2026-12-09 fix in `DominoTablePerception._holding`: a hold is booked only once the finger width has stopped inside the domino-width band; before, every close (also on air) booked one as the fingers passed 20-30 mm, the slipped domino's record rode up with the hand, and the skill grasped air 11-43 cm above it. On the real arm the width reading refreshes every 0.3-0.4 s, so a stale reading can still look "stopped": watch the first close.
+
+**Tonight, on the lab PC (that is all):**
+```bash
+cd ~/Echo_Project/SkillForge && git checkout track/domino-lab && git pull
+# Desk: ssh -X student@iam-bashful, then google-chrome --disable-gpu https://172.16.0.2 -> unlock (blue)
+results/2026-12-07-domino-lab/hardware_run.sh "malavikm" results/2026-12-07-domino-lab/skills/lab_cell_0.1.1.py:Scratch 3
+results/2026-12-07-domino-lab/hardware_run.sh "malavikm" results/2026-12-07-domino-lab/skills/lab_cell_0.1.1.py:Scratch 6   # second trial
+```
+Seed 3 and 6 are start layouts the skill solves on the lab twin (seed 3: three flat, one on its side). The script registers (bar 0.25; the skill's lower bound 0.40 passes), asks you to approve, dry-runs seeds 0-2 in sim (it does not stop on dry-run failures, that is expected), homes the arm and runs one trial at 0.05 m/s. Lay the dominoes where the runner says; label the trial when it asks. Ctrl-C before the e-stop. Watch the left shelf and right shelf 2.
+
+**After the trial (optional, any machine with the session folder): repair from the real failure, with every earlier failure note and fix shown to the agent:**
+```bash
+export SKILLFORGE_FAILURE_NOTES=$PWD/results/2026-12-07-domino-lab/FAILURE_NOTES_seed.md SKILLFORGE_SANDBOX_MAX_MEMORY_GB=64 MUJOCO_GL=egl
+.venv/bin/python -m skillforge.real learn franka_rebuild_fallen_dominoes_lab runs/real/<session> --improver claude-code \
+    --env skillforge.real.camera_twin:make_env_bashful --rounds 3
+```
+Or a camera-twin forge from 0.1.1 (hours): `ENV=camera ROUNDS=4 TIMEOUT=6000 SEED=results/2026-12-07-domino-lab/skills/lab_cell_0.1.1.py:Scratch results/2026-12-07-domino-lab/run_forge.sh > runs/forge_camera2.log 2>&1 &`.
+`FAILURE_NOTES_seed.md` now holds every round's notes from both forges (what was tried and must not be repeated) plus the 2026-12-09 measurement; every new run starts from it. **The camera twin needs `SKILLFORGE_SANDBOX_MAX_MEMORY_GB=64`** (the sandbox's default memory cap breaks EGL rendering: OpenBLAS/EGL errors, every episode a crash).
+
 ## What is true now (measured, not assumed)
 
 | Item | Value | How it was measured |
@@ -102,8 +129,8 @@ then `google-chrome --disable-gpu https://172.16.0.2`.
 
 B2. One command:
 ```bash
-results/2026-12-07-domino-lab/hardware_run.sh "<your name>" results/2026-12-07-domino-lab/skills/lab_cell_<version>.py:Scratch     # seed 0
-results/2026-12-07-domino-lab/hardware_run.sh "<your name>" results/2026-12-07-domino-lab/skills/lab_cell_<version>.py:Scratch 1   # seed 1
+results/2026-12-07-domino-lab/hardware_run.sh "<your name>" results/2026-12-07-domino-lab/skills/lab_cell_0.1.1.py:Scratch 3   # seed 3 (see 'Tonight' above)
+results/2026-12-07-domino-lab/hardware_run.sh "<your name>" results/2026-12-07-domino-lab/skills/lab_cell_0.1.1.py:Scratch 6   # seed 6
 ```
 It checks franka-interface (starts the stack if needed), registers the skill on the lab-cell twin
 (bar `MIN_LOWER`, default 0.25), asks you to approve it, dry-runs it, homes the arm, starts the

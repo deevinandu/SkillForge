@@ -208,8 +208,15 @@ def _start_estimates(tp):
 def test_pushing_with_nearly_closed_fingers_is_not_holding_a_domino():
     tp = _perception([])
     assert not tp._holding(_obs(width=0.008))  # the push: fingers at 8 mm, on nothing
-    assert tp._holding(_obs(width=0.0207))  # closed on a 25.6 mm domino (pads compress)
+    held = [tp._holding(_obs(width=0.0207)) for _ in range(tp.settle)]  # closed on a 25.6 mm domino
+    assert held[-1] and not held[0]  # (pads compress), once the fingers have stopped there
     assert not tp._holding(_obs(width=0.08))
+
+
+def test_closing_on_nothing_passes_the_width_band_without_holding():
+    tp = _perception([])
+    widths = np.linspace(0.08, 0.0, 30)  # the slow gripper closes on air, through 20-30 mm
+    assert not any(tp._holding(_obs(width=float(w))) for w in widths)
 
 
 def test_a_nudged_domino_moves_its_record_after_two_measurements():
@@ -251,7 +258,8 @@ def test_a_held_domino_turns_with_the_hand():
     p = tp.pos["domino_1"].copy()
     down = np.array([0.0, 1.0, 0.0, 0.0])  # hand pointing down
     grasp = _obs(ee=p, width=0.0207, quat=down)
-    tp.estimate(None, grasp)
+    for _ in range(tp.settle):  # the fingers stop on the domino
+        tp.estimate(None, grasp)
     assert tp.held == "domino_1"
     turn = _qmul(np.array([np.cos(0.3), 0.0, 0.0, np.sin(0.3)]), down)  # hand turned 0.6 rad about world z
     out = tp.estimate(None, _obs(ee=p + [0, 0, 0.05], width=0.0207, quat=turn))
