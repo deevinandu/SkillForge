@@ -41,13 +41,23 @@ FORCE_LIMIT = 20.0  # N, RealEnv's SafetyLimits.force
 class LabTwinEnv:
     def __init__(self, task: TaskSpec, grip_delay: int = GRIP_DELAY, force_limit: float = FORCE_LIMIT,
                  grip_speed: float | None = None, width_period: int = 1, wrist_guard: bool = False,
-                 franka_walls: bool = False, **kwargs):
+                 franka_walls: bool = False, joint_limits=None, **kwargs):
         """grip_speed: finger speed (m/s, the opening's rate of change) after the delay; None = as fast
         as the sim's actuator (the original twin). width_period: the observed opening is refreshed every
         this many steps (the lab's gripper state arrives every 0.3-0.4 s). See make_env_bashful."""
         from skillforge.sim.mujoco_env import MujocoEnv
 
         self.env = MujocoEnv(task, **kwargs)
+        # joint_limits: a SafetyLimits whose joint speed/acceleration the sim arm obeys, as the real
+        # runner enforces them (safety.lab_limits; None = the sim arm's own speed)
+        self.joint_safety = None
+        if joint_limits is not None:
+            from .controller import limit_sim_joints
+            from .safety import Safety, Workspace
+
+            big = np.array([1e3, 1e3, 1e3])
+            self.joint_safety = Safety(joint_limits, Workspace(-big, big))
+            limit_sim_joints(self.env, self.joint_safety, 1.0 / float(task.control_hz))
         self.grip_delay = int(grip_delay)
         self.force_limit = float(force_limit)
         self.grip_speed = None if grip_speed is None else float(grip_speed)
@@ -125,6 +135,8 @@ class LabTwinEnv:
         self._k, self._seen_width = 0, None
         if self.wrist is not None:
             self.wrist.reset()
+        if self.joint_safety is not None:
+            self.joint_safety.reset()
         return self._view(obs)
 
     def step(self, action: Action) -> tuple[Observation, StepInfo]:
@@ -165,7 +177,22 @@ def make_env(task: TaskSpec, **kwargs) -> LabTwinEnv:
 BASHFUL_GRIP = {"grip_delay": 4, "grip_speed": 0.039, "width_period": 7}  # 2.8 mm rms vs the log
 
 
+BASHFUL_SPEED = 0.1  # m/s: the tool speed the lab runs at (hardware_run.sh SPEED; dominoes used 0.05)
+
+
+def bashful_motion() -> dict:
+    """The lab runner's motion limits for the twin: tool speed, hand turning speed, joint speed and
+    acceleration (safety.lab_limits, measured 2026-12-10). Before this the twin moved the tool at the
+    sim's 0.5 m/s and joints without limit, and a skill tuned there (cans 0.2.4) drove the real arm
+    at its joint cap until it swung (can trial 1)."""
+    from .safety import lab_limits
+
+    lim = lab_limits(BASHFUL_SPEED)
+    return {"max_ee_speed": lim.ee_speed, "max_ee_ang_speed": lim.ee_ang_speed, "joint_limits": lim}
+
+
 def make_env_bashful(task: TaskSpec, **kwargs) -> LabTwinEnv:
-    """The lab twin with the new arm's measured gripper (BASHFUL_GRIP) and the real runner's wrist
-    guard (2026-12-09: the real arm shook at j6 ~3 rad; the sim arm does not)."""
-    return LabTwinEnv(task, **{**BASHFUL_GRIP, "wrist_guard": True, "franka_walls": True, **kwargs})
+    """The lab twin with the new arm's measured gripper (BASHFUL_GRIP), the real runner's wrist
+    guard (2026-12-09: the real arm shook at j6 ~3 rad; the sim arm does not), franka-interface's
+    walls, and the runner's motion limits (bashful_motion, 2026-12-10)."""
+    return LabTwinEnv(task, **{**BASHFUL_GRIP, "wrist_guard": True, "franka_walls": True, **bashful_motion(), **kwargs})

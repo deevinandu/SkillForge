@@ -34,6 +34,20 @@ class SafetyLimits:
     joint_speed: float = 1.0  # rad/s per joint
     force: float = 20.0  # N at the end effector; above this the arm stops
     watchdog_periods: float = 2.0  # control periods without an action before the arm holds
+    joint_accel: float | None = None  # rad/s^2 per joint; None = no acceleration limit
+
+
+def lab_limits(speed: float) -> SafetyLimits:
+    """The limits for the lab arm (iam-bashful), and for dry runs that should predict it.
+
+    Can trial 1 (2026-12-10): joint targets at the 1 rad/s cap, from rest at once and reversing within
+    0.1 s, with joint 6 turning ~1 rad, and the arm swung 0.1-0.3 rad around smooth targets and came
+    down to the table. The in-air motion test the same day (scripts/motion_test.py) tracked cleanly
+    at 0.2-0.4 rad/s (lag 0.03-0.06 rad, no ringing) and with only a small, settled overshoot at
+    0.5 rad/s with an instant start. So: joints at most 0.4 rad/s (also under the bridge's own
+    0.5 rad/s clamp, which the can run hit on every step), 1.5 rad/s^2, the hand turning at most
+    0.5 rad/s."""
+    return SafetyLimits(ee_speed=speed, ee_ang_speed=0.5, joint_speed=0.4, joint_accel=1.5)
 
 
 @dataclass(frozen=True)
@@ -177,9 +191,11 @@ class Safety:
         self.limits = limits
         self.workspace = workspace
         self._active: set[str] = set()
+        self._v: np.ndarray | None = None
 
     def reset(self) -> None:
         self._active = set()
+        self._v: np.ndarray | None = None  # joint velocity of the last command (for joint_accel)
 
     def _report(self, name: str, on: bool) -> list[str]:
         """`name` once when the condition starts; again only after it has cleared."""
@@ -214,7 +230,10 @@ class Safety:
         events = self._report("safety:joint_speed", over)
         # scale the whole step, so the joints stay coordinated and the tool keeps its direction
         q = q_prev + dq * (step / np.max(np.abs(dq))) if over else q_des
+        q, ev = self._limit_accel(q, q_des, q_prev, dt)
+        events += ev
         if fk is None:
+            self._v = (q - q_prev) / dt
             return q, events
         cap = self.limits.ee_speed * dt
         p0 = np.asarray(fk(q_prev)[0], dtype=float)
@@ -225,7 +244,29 @@ class Safety:
                 break
             fast = True
             q = q_prev + (q - q_prev) * (cap / moved)
+        self._v = (q - q_prev) / dt
         return q, events + self._report("safety:ee_speed", fast)
+
+    def _limit_accel(self, q: np.ndarray, q_des: np.ndarray, q_prev: np.ndarray, dt: float) -> tuple[np.ndarray, list[str]]:
+        """Each joint's velocity changes by at most `joint_accel * dt` per step, and slows in time to
+        stop at the target (v <= sqrt(2 a d)), so a command never jumps from rest to full speed or
+        reverses at once. Off when `joint_accel` is None."""
+        a = self.limits.joint_accel
+        if a is None:
+            return q, []
+        v_prev = np.zeros_like(q) if self._v is None or self._v.shape != q.shape else self._v
+        v_want = (q - q_prev) / dt
+        v = v_prev + np.clip(v_want - v_prev, -a * dt, a * dt)
+        d = q_des - q_prev
+        h = 0.5 * a * dt  # the discrete-time braking speed: stop at the target decelerating at `a`
+        brake = -h + np.sqrt(h * h + 2.0 * a * np.abs(d))
+        v = np.clip(v, -brake, brake)
+        v = np.clip(v, -self.limits.joint_speed, self.limits.joint_speed)
+        toward = np.sign(v) == np.sign(d)
+        v = np.where(toward & (np.abs(v) * dt > np.abs(d)), d / dt, v)  # never step past the target
+        out = q_prev + v * dt
+        bound = bool(np.any(np.abs(out - q) > 1e-9))
+        return out, self._report("safety:joint_accel", bound)
 
     def force_exceeded(self, force: np.ndarray | None) -> bool:
         return force is not None and float(np.linalg.norm(force)) > self.limits.force

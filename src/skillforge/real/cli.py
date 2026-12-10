@@ -66,7 +66,7 @@ def cmd_run(a: argparse.Namespace) -> None:
 
     from .fakes import make_twin_env
     from .runner import Approvals, TwinLabeller, run_session
-    from .safety import SafetyLimits
+    from .safety import lab_limits
 
     task = _task(a.task)
     if a.skill_file:
@@ -109,7 +109,7 @@ def cmd_run(a: argparse.Namespace) -> None:
         if not a.no_pin:
             _pin_after_session(out, task, src, a.pin_seeds)
         return
-    env = make_twin_env(task, limits=SafetyLimits(ee_speed=a.speed))
+    env = make_twin_env(task, limits=lab_limits(a.speed))  # the dry run predicts the lab arm
     out = Path(a.out) if a.out else RUNS / "real" / f"{datetime.now():%Y%m%d-%H%M%S}-dry-{task.id}"
     try:
         run_session(env, load_skill(src), task, _seeds(a.seeds), TwinLabeller(), out, mode="dry_run",

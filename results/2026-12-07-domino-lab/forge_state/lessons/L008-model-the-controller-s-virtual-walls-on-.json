@@ -43,16 +43,49 @@
   },
   "agent_reason": "Any arm whose controller enforces Cartesian safety planes on its link frames (most industrial and research controllers do) fails the same way when a tilted hand works near the table. The check, the plan penalty and the runtime shift depend only on FK and the wall list. The wall numbers, the tilt window and the j6 cap are Franka/franka-interface values and must be re-derived for another arm.",
   "structural_scope": "code",
-  "scope": null,
-  "scope_method": "",
+  "scope": {
+    "kind": "robot",
+    "robot": "franka_panda"
+  },
+  "scope_method": "checking",
   "scope_checks": [],
-  "status": "proposed",
-  "verification": null,
+  "status": "promoted",
+  "verification": {
+    "seeds": [
+      1000,
+      1029,
+      30
+    ],
+    "attempts_used": 1,
+    "alpha": 0.1,
+    "base_version": "0.1.0",
+    "base_success_rate": 0.0,
+    "attempts": [
+      {
+        "version": "0.1.1",
+        "success_rate": 0.36666666666666664,
+        "paired": {
+          "n": 30,
+          "both": 0,
+          "best_only": 0,
+          "cand_only": 11,
+          "neither": 19,
+          "p_value": 0.00048828125
+        },
+        "passed": true,
+        "error": ""
+      }
+    ],
+    "verdict": "verified"
+  },
   "grades": [],
   "replaces": null,
   "limits": [],
   "shown_to": [],
   "history": [
-    "2026-12-09T20:36:20+00:00 proposed from franka_panda/franka_rebuild_fallen_dominoes_lab 0.1.1"
+    "2026-12-09T20:36:20+00:00 proposed from franka_panda/franka_rebuild_fallen_dominoes_lab 0.1.1",
+    "2026-12-09T21:38:56+00:00 verified",
+    "2026-12-09T21:38:56+00:00 scope robot:franka_panda by checking",
+    "2026-12-09T21:38:56+00:00 promoted"
   ]
 }

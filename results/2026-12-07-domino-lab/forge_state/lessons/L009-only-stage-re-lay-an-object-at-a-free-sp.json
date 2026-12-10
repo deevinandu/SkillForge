@@ -44,13 +44,55 @@
   "scope": null,
   "scope_method": "",
   "scope_checks": [],
-  "status": "proposed",
-  "verification": null,
+  "status": "refuted",
+  "verification": {
+    "seeds": [
+      1000,
+      1029,
+      30
+    ],
+    "attempts_used": 2,
+    "alpha": 0.1,
+    "base_version": "0.1.1",
+    "base_success_rate": 0.4666666666666667,
+    "attempts": [
+      {
+        "version": "0.1.2",
+        "success_rate": 0.4666666666666667,
+        "paired": {
+          "n": 30,
+          "both": 12,
+          "best_only": 2,
+          "cand_only": 2,
+          "neither": 14,
+          "p_value": 0.6875
+        },
+        "passed": false,
+        "error": ""
+      },
+      {
+        "version": "0.1.2",
+        "success_rate": 0.43333333333333335,
+        "paired": {
+          "n": 30,
+          "both": 12,
+          "best_only": 2,
+          "cand_only": 1,
+          "neither": 15,
+          "p_value": 0.875
+        },
+        "passed": false,
+        "error": ""
+      }
+    ],
+    "verdict": "refuted"
+  },
   "grades": [],
   "replaces": null,
   "limits": [],
   "shown_to": [],
   "history": [
-    "2026-12-09T21:17:07+00:00 proposed from franka_panda/franka_rebuild_fallen_dominoes_lab 0.1.2"
+    "2026-12-09T21:17:07+00:00 proposed from franka_panda/franka_rebuild_fallen_dominoes_lab 0.1.2",
+    "2026-12-09T22:23:44+00:00 refuted"
   ]
 }

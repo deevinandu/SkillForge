@@ -73,6 +73,19 @@ def load_extrinsics(path: str | Path) -> np.ndarray:
     return check_transform(data["T_world_cam"] if isinstance(data, dict) else data)
 
 
+def extrinsics_serial(path: str | Path) -> str | None:
+    """The camera serial a `.json` calibration was made for (its "serial" field), or None. The lab
+    runner opens only that camera: on 2026-12-10 the wall D415 was unplugged and a D435 put in its
+    USB port, and the runner, opening "the only connected camera", looked at the room instead of the
+    table with the D415's calibration."""
+    p = Path(path)
+    if p.suffix != ".json":
+        return None
+    data = json.loads(p.read_text())
+    serial = data.get("serial") if isinstance(data, dict) else None
+    return str(serial) if serial else None
+
+
 def save_extrinsics(path: str | Path, T: np.ndarray, **meta) -> None:
     """Write `T` as json, with free-form metadata (how it was calibrated, when, which serial)."""
     Path(path).write_text(json.dumps({"T_world_cam": check_transform(T).tolist(), **meta}, indent=2))

@@ -28,9 +28,9 @@ from .controller import MujocoController
 from .core import Placement, RealEnv
 from .franka_bridge import FrankaBridgeRobotIO
 from .overlay import placement_overlay
-from .realsense import RealSenseCamera, RealSenseFrameSource, load_extrinsics
+from .realsense import RealSenseCamera, RealSenseFrameSource, extrinsics_serial, load_extrinsics
 from .runner import TerminalOperator
-from .safety import SafetyLimits
+from .safety import lab_limits
 
 CAMERA = "fixed"
 
@@ -209,6 +209,8 @@ def make_lab_env(task: TaskSpec, *, extrinsics: str | Path, port: int = 8765, sp
     if frames is None:
         # 1280x720: at 640x480 the far row of cans (~1 m away) fit poorly (0.25-0.43 vs 0.72-0.85) and
         # failed the placement check. Trials still estimate at half size, in the background (below).
+        # only the camera the calibration was made for (its "serial"), never whichever is plugged in
+        serial = serial or extrinsics_serial(extrinsics)
         frames = RealSenseFrameSource([RealSenseCamera(CAMERA, load_extrinsics(extrinsics), serial=serial,
                                                        width=1280, height=720)])
     if operator is None:
@@ -224,7 +226,7 @@ def make_lab_env(task: TaskSpec, *, extrinsics: str | Path, port: int = 8765, sp
             operator = TerminalOperator(show=pic)
     if robot is None:
         robot = FrankaBridgeRobotIO(port=port)
-    limits = SafetyLimits(ee_speed=speed)
+    limits = lab_limits(speed)
     # perception="once" (default): measure the table once per trial, then bookkeeping (see
     # real/background.py MeasureOnce: live estimates made the skill let go mid-lift on the arm, and
     # mid-carry on the twin; measure-once built the full pyramid on the twin for all three real

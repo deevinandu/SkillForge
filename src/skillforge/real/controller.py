@@ -79,3 +79,24 @@ class PointController:
 
     def fk(self, q: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         return np.asarray(q, dtype=float)[:3].copy(), DOWN.copy()
+
+
+def limit_sim_joints(env, safety, dt: float) -> None:
+    """Make a `MujocoEnv` obey `safety`'s joint speed/acceleration limits as the real runner does
+    (`Safety.limit_joints`): each step's joint target is pulled back, and the ee reference restarted
+    from it, exactly as `RealEnv` re-syncs its controller. Used by the lab twin so a skill meets the
+    lab arm's limits in sim (can trial 1, 2026-12-10: lab_limits)."""
+    control = env._control
+
+    def limited(action):
+        prev = env._q_des.copy()
+        events = control(action)
+        q, ev = safety.limit_joints(env._q_des, prev, dt)
+        if q is not env._q_des and not np.allclose(q, env._q_des):
+            env._q_des = q
+            env._fk(q)
+            env._ref_pos = env._scratch.site_xpos[env._site].copy()
+            env._ref_quat = env._site_quat(env._scratch)
+        return events + [e for e in ev if e not in ("safety:joint_speed", "safety:joint_accel")]
+
+    env._control = limited

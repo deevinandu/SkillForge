@@ -911,3 +911,39 @@ def test_franka_wall_check_matches_franka_interface_margins():
     front = [list(p) for p in ok]
     front[5] = [0.69, 0.0, 0.3]  # joint 7 within 70 mm of x 0.75
     assert "front" in franka_wall_violation(front)
+
+
+def test_a_calibration_names_its_camera(tmp_path):
+    """The lab runner opens only the calibrated camera (2026-12-10: a swapped-in D435 was used instead)."""
+    from skillforge.real.realsense import extrinsics_serial, save_extrinsics
+    save_extrinsics(tmp_path / "a.json", np.eye(4), serial="217222068339")
+    save_extrinsics(tmp_path / "b.json", np.eye(4))
+    assert extrinsics_serial(tmp_path / "a.json") == "217222068339"
+    assert extrinsics_serial(tmp_path / "b.json") is None
+
+
+def test_joint_acceleration_limit_ramps_up_and_stops_at_the_target():
+    """Can trial 1 (2026-12-10): commands went from rest to the 1 rad/s cap at once and reversed within
+    0.1 s, and the lab arm swung. With joint_accel, speed ramps up, and slows in time to stop."""
+    from skillforge.real.safety import Safety, SafetyLimits, Workspace
+
+    s = Safety(SafetyLimits(joint_speed=0.4, joint_accel=1.5), Workspace(np.array([-9.0] * 3), np.array([9.0] * 3)))
+    q, target, dt = np.zeros(2), np.array([0.3, 0.0]), 0.05
+    vs, events = [], []
+    for _ in range(60):
+        nq, ev = s.limit_joints(target, q, dt)
+        vs.append((nq - q)[0] / dt)
+        events += ev
+        q = nq
+    vs = np.array(vs)
+    assert np.all(np.abs(np.diff(vs)) <= 1.2 * 1.5 * dt)  # ~a*dt per step (the last step snaps onto the target)
+    assert vs.max() <= 0.4 + 1e-9 and vs[0] <= 1.5 * dt + 1e-9
+    assert abs(q[0] - 0.3) < 1e-3 and q[0] <= 0.3 + 1e-9  # arrives, no overshoot
+    assert "safety:joint_accel" in events
+
+
+def test_lab_limits_are_the_measured_ones():
+    from skillforge.real.safety import lab_limits
+
+    lim = lab_limits(0.1)
+    assert (lim.ee_speed, lim.joint_speed, lim.joint_accel, lim.ee_ang_speed) == (0.1, 0.4, 1.5, 0.5)

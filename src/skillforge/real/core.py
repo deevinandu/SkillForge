@@ -195,6 +195,8 @@ class _Arm:
     # Franka's wrist (joint 6) held 0.05-0.07 rad short while setting a can down, and the skill
     # timed out holding it ~1 cm over its spot (11:23, 11:25, 12:16 trials).
     bias_max = 0.08
+    settle_window = 0.03  # rad: integrate only while every joint is this close to its command (a sag, not a swing)
+    settle_decay = 0.8  # per step: how the offset fades while the arm is further off than that
     _q_meas: np.ndarray | None = None
     _q_prev: np.ndarray | None = None
 
@@ -289,9 +291,13 @@ class _Arm:
             # the measured error into an offset on what is sent, so the arm ends where it was told
             # to, as the sim arm does. Not while moving: lag during motion is not an offset.
             stationary = self._q_prev is not None and np.max(np.abs(self._q_cmd - self._q_prev)) < self.settle_step
-            if stationary:
-                self._bias = np.clip(self._bias + self.settle_gain * self.dt * (self._q_cmd - self._q_meas),
-                                     -self.bias_max, self.bias_max)
+            err = self._q_cmd - self._q_meas
+            if stationary and np.max(np.abs(err)) < self.settle_window:
+                self._bias = np.clip(self._bias + self.settle_gain * self.dt * err, -self.bias_max, self.bias_max)
+            elif stationary:
+                # far from the command: the arm is swinging or blocked, not sagging. Integrating then
+                # pumped the swing on can trial 1 (2026-12-10); let the offset fade instead.
+                self._bias *= self.settle_decay
             sent = self._q_cmd + self._bias
         self._q_prev = self._q_cmd.copy()
         why = self.wrist.check(self._q_cmd)
