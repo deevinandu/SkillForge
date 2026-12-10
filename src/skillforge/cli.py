@@ -65,6 +65,8 @@ def make_improver(kind: str, args: argparse.Namespace):
             make_env=args.env,
             dev_seeds=args.dev_seeds,
             workdir=Path(args.out).parent / "claude_code",
+            # camera-twin rounds can outlast the 1 h default (a lab-PC round took ~65 min)
+            call_timeout_s=float(os.environ.get("SKILLFORGE_AGENT_TIMEOUT", "3600")),
         )
     return ClaudeImprover(model=args.model, budget_usd=args.budget_usd, make_env=args.env)
 

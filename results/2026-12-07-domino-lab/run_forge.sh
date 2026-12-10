@@ -33,6 +33,8 @@ export MUJOCO_GL=${MUJOCO_GL:-egl} SKILLFORGE_FAILURE_NOTES=$L/FAILURE_NOTES.md
 # the camera twin renders with EGL inside the sandbox: the default memory cap breaks it
 export SKILLFORGE_SANDBOX_MAX_MEMORY_GB=${SKILLFORGE_SANDBOX_MAX_MEMORY_GB:-64}
 export SKILLFORGE_SANDBOX_WORKERS=${SKILLFORGE_SANDBOX_WORKERS:-8}
+# one agent call may take this long (s): camera-twin rounds hit the 1 h default on 2026-12-10
+export SKILLFORGE_AGENT_TIMEOUT=${SKILLFORGE_AGENT_TIMEOUT:-7200}
 unset PYTHONPATH
 exec .venv/bin/python -m skillforge.cli forge "tasks/$TASK.json" \
   --env "$FACTORY" --seed-skill "$SEED" \
