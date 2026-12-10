@@ -322,3 +322,6 @@ The remaining terminating collisions are link6/link4 against shelf_2/shelf_3 (10
 Next: log the TRUE body-z sign of each placed domino (or `restood:` events) to test the upside-down hypothesis. If it holds, choose which end goes up from something the camera can see (the end that was the top before the fall, tracked from the first frames), and re-observe (do not trust ovr) before the push.
 Gate: REJECTED (no significant gain vs 0.1.1: +1/-0 p=0.5 (alpha 0.1))
 
+
+## READ THE FAILURE LABELS RIGHT (operator question, 2026-12-10 evening)
+The gate's `collision` label is the LAST event of an episode, not its cause. On the camera twin the pick itself works (the domino is lifted, as on the real arm in trial 4); the domino then leaves the fingers, the skill re-plans a recovery, and that recovery drives the hand or elbow into a shelf (or to an unreachable pose: `ik_failure`). Real trial 4 is the same chain: picked up, dropped after the lift, re-plan with j6 at its cap, stopped by franka-interface. So 15 "collisions" are mostly 15 drops. Fix the in-hand drop after the lift first; do not spend the round on shelf clearances.
