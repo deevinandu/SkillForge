@@ -325,3 +325,15 @@ Gate: REJECTED (no significant gain vs 0.1.1: +1/-0 p=0.5 (alpha 0.1))
 
 ## READ THE FAILURE LABELS RIGHT (operator question, 2026-12-10 evening)
 The gate's `collision` label is the LAST event of an episode, not its cause. On the camera twin the pick itself works (the domino is lifted, as on the real arm in trial 4); the domino then leaves the fingers, the skill re-plans a recovery, and that recovery drives the hand or elbow into a shelf (or to an unreachable pose: `ik_failure`). Real trial 4 is the same chain: picked up, dropped after the lift, re-plan with j6 at its cap, stopped by franka-interface. So 15 "collisions" are mostly 15 drops. Fix the in-hand drop after the lift first; do not spend the round on shelf clearances.
+
+## camera-twin forge 2026-12-10 17:29-18:52 (laptop, speed-limited twin): round 1 = 0/20 (seed: 0/20); code in attempts/camera_limits_round1_2026-12-10_skill.py, also skills/lab_cell_0.1.6.py
+## franka_rebuild_fallen_dominoes_lab 0.1.1 (from 0.1.0 at 0%)
+Change: Version 0.1.1 makes four changes, each aimed at a failure I measured with probes on dev seeds.
+(1) The re-lay prefers a pinch across a short axis (a length pinch costs +8): in seeds 100000, 100003 and 100006 the length pinch (fingers stopped at 45 mm) let the domino fall out during the lift, and the stale width reading made the skill "carry" air. (2) A hold the camera has not booked is trusted only if the width stays put for 16 more steps (`_verify_hold`). (3) After a stand the hand rises 12 cm, then turns back to near pointing down (leaned 0.3 rad toward the base): with the arm frozen after its first stand, the arm touched a shelf in 5/8 seeds before this change and in 2/8 after it. (4) Put-down beliefs (`ovr`) are dropped once the camera has re-measured from above, because a pre-push pro
+Why it still fails / next: All 20 dev seeds still fail, 17 tagged collision. The terminating contacts are link4-shelf_3 (100000, 100001, 100007, 100009), link6-shelf_2 (100002, 100008) and finger-table or hand-domino (100003, 100004), during the stand and retry of dominoes lying on the robot's right (y about -0.09 to -0.12, x 0.34-0.49), as the dev_eval event lists show.
+Pre-push probes show that such a domino (e.g. domino_4 at 0.342, -0.122 in seed 100004) can use up all 6 attempts: each stand pinch slips (`grasp_slip`) or misses, and every retry swings the elbow toward shelf_3 or the wrist toward shelf_2.
+Several runs also hit 8000 steps: under the lab motion limits the push starts only at t about 250-310 s, so each wasted retry (40-step re-measure, up to 70-step grip) costs the episode.
+Next attempt: for dominoes at x < 0.40 and y < -0.08, first slide them with the closed gripper toward the centre (x 0.42, y 0) before any pinch. Also check the elbow (link3/link4) height against shelf_3 on the interpolated carry path, not only at waypoints.
+Do not repeat the fixes in RATIONALE.md: they remove the false-hold and stale-belief chains, but they did not raise success on their own.
+Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
+
