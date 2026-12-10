@@ -276,3 +276,14 @@ Next: plan and check grasps from what the CAMERA reports, not true poses (forge 
 
 ## CAMERA TWIN from here on (2026-12-09, after real trial 3)
 This run uses skillforge.real.camera_twin:make_env_bashful: the lab cell, this arm's gripper, wrist guard and franka walls, PLUS the calibrated D415 at 1280x720 and the real DominoEstimator / DominoTablePerception. obs.objects is what the camera reports, as on the real arm, not the true poses. The seed is the walls run's best (lab twin 32/50). Real trial 3 showed the skill releasing a domino it held because the camera estimate said the domino was still on the table; decide from everything the observation gives (finger width included), and do not move towards an estimate you have not re-measured near the shelves.
+
+## measured 2026-12-10 (by hand, laptop): WHY lab_cell 0.1.4 collides on the camera twin (and real trial 3)
+Camera twin, seed 0, `forge_state/best_skill.py` (0.1.4), estimate vs truth and finger width per step:
+- Estimates are good at every grasp (0.5-2 mm, axis within 5 deg). Perception error is NOT the first cause.
+- The skill pinches the side-lying domino_4 across its LENGTH: the fingers stop at ~45 mm (step 125-170) and lift it 12 cm (true z 0.013 -> 0.123).
+- `DominoTablePerception._holding` only counts a hold when the width stops in the domino-WIDTH band (19.6-30.6 mm). At 45 mm no hold is booked, so the estimate stays on the table (est z 0.013 while the domino is 11 cm up).
+- The skill then reads "the domino is still on the table, not picked up" and opens the hand (step 198): the domino falls. Then it re-grasps, slips (grasp_slip ~60 steps after each close, 6 times), the domino creeps 2 -> 17 mm, and the retries end against shelf_3 / shelf_2. The collisions are the END of this loop, not its start.
+- This is real trial 3 exactly ("it HELD domino_4 and released it on purpose, because the camera estimate said the domino was still on the table").
+- On the lab twin (true poses) the same seed carries domino_4 to step 440 and re-lays it: the skill only fails on the camera twin because of this.
+**Fix options (not applied yet, tried at 10:40 and reverted):** (a) perception: count a hold across ANY side (16.2 / 25.6 / 50.9 mm, so 10-56 mm). That broke `test_realenv_judges_set_up_then_toppled_on_the_dry_run_twin` (ToppleChain moves with the fingers part-open, which then reads as holding); it needs the commanded gripper width (a hold = fingers stopped ABOVE the command) or a per-skill switch. (b) skill: grip the lying domino across its width or thickness (fingers 16-26 mm), or do not trust the camera's estimate of an object while the fingers are closed on something (re-observe after lifting 3-4 cm, above `clear_z`, before deciding the pick failed).
+**For the next agent round: try (b) first. Do not repeat:** deeper pinch, lower/higher grasp, steeper tilt, wider shelf margins, slower lift, sm re-seed, estimate freezing (all tried, no change).

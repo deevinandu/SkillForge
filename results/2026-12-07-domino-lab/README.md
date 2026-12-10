@@ -17,6 +17,8 @@ Branch `track/domino-lab`. Read this whole page before changing anything. Two jo
 
 **`forge_state/`** = everything the next run needs to continue rather than restart: `best_skill.py` (the best skill so far), `FAILURE_NOTES.md` (the full notes history: sim, lab-cell rounds, all real trials, every agent round), `lessons/` (the 9 lessons, with their verify status). Runs carry this forward via `run_forge.sh`'s `SEED`, `NOTES` and `LESSONS`.
 
+**2026-12-10 (laptop):** the camera-twin forge below was started at 10:01 and stopped at 10:40 (no new version). The cause of the camera-twin and real-trial-3 failures was found by hand: the skill holds a lying domino across its LENGTH (~45 mm) and the domino perception only counts a hold at its WIDTH (20-31 mm), so the camera estimate never leaves the table, the skill decides the pick failed and opens the hand; slips and shelf collisions follow. Details and fix options at the end of `forge_state/FAILURE_NOTES.md`; restart the forge with the same command (it reads that).
+
 **Laptop, tonight (one command, runs for hours; Opus rounds take 45-90 min on the camera twin, so TIMEOUT=6000):**
 ```bash
 cd ~/SkillForge && git checkout track/domino-lab && git pull
