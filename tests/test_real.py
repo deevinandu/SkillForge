@@ -972,3 +972,22 @@ def test_self_motion_guard_lets_a_normal_reach_through():
         q = q + np.array([0.06, 0, 0.06, 0, 0, 0, 0])
         assert g.check(q, reach) is None
     assert g.check(np.zeros(3), reach) is None  # not an arm: ignored
+
+
+def test_ctrl_c_stops_the_arm_and_keeps_the_record(stub_task, tmp_path):
+    from skillforge.real.runner import Label, run_session
+
+    class Interrupted(PickPlace):
+        def act(self, obs):
+            if obs.t > 0.5:
+                raise KeyboardInterrupt  # the operator's Ctrl-C, e.g. after the e-stop
+            return super().act(obs)
+
+    env, cell = cell_env(stub_task)
+    report, trials = run_session(env, Interrupted(), stub_task, [0, 1], Fixed(Label(False), Label(False)), tmp_path,
+                                 mode="hardware", say=lambda s: None)
+    assert [t.seed for t in trials] == [0]  # the session ends after the interrupted trial
+    assert trials[0].stopped == "operator" and cell.stopped
+    assert (tmp_path / "arrays" / "episode_0.npz").exists()
+    ep = json.loads((tmp_path / "episodes.jsonl").read_text().splitlines()[0])
+    assert ep["failure"] == "exception" and "Ctrl-C" in ep["failure_detail"]

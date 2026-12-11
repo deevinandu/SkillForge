@@ -334,6 +334,16 @@ def run_trial(env: RealEnv, skill: Skill, task: TaskSpec, seed: int, labeller: L
             if info.success or info.terminated:
                 auto, terminated = info.success, info.terminated
                 break
+    except KeyboardInterrupt:
+        # the operator pressed Ctrl-C (often after the e-stop, with the bridge silent): stop the arm and
+        # keep the record. Before this, Ctrl-C dropped the arrays and the video (domino trials 5-7,
+        # 2026-12-10), the runs the agent most needed to see.
+        crash = "operator stop (Ctrl-C)"
+        n = len(act_list)
+        try:
+            env.stop("operator")
+        except Exception:  # noqa: BLE001 (the record matters more than a second stop)
+            pass
     except Exception as e:  # GuardedSkill has already stopped the arm
         crash = f"{type(e).__name__}: {e}"
         n = len(act_list)
@@ -424,6 +434,9 @@ def run_session(
             trials.append(trial)
             say(f"seed {seed}: {'success' if ep.success else ep.failure} in {ep.n_steps} steps"
                 + (f", safety: {sorted({e for _, e in trial.safety_events})}" if trial.safety_events else ""))
+            if trial.stopped == "operator":  # Ctrl-C ends the session, after this trial is saved
+                say("stopped by the operator: no further seeds")
+                break
     report = summarize(task, skill.name, skill.version, episodes)
     (out / "report.json").write_text(report.model_dump_json(indent=2))
     sidecar = {

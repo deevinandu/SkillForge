@@ -363,3 +363,13 @@ Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
   opposite directions (-0.03 -> -1.08 and 0.19 -> 1.14 rad in 3 s) while the tool barely moved. To the
   operator that looks like violent shaking. Keep every target pose away from the wrist cap and j4/j7 limits
   near the base, and abort a move (do not re-plan into it) when j6 is at the cap.
+- Real trial 7 (0.1.5, seed 20, 2026-12-10 19:55; gripper calibrated 80 mm, camera re-levelled; operator
+  e-stop at ~321 s because the hand went too close to the shelf; no video, the runner then lost Ctrl-C
+  records, fixed since). Operator: "the grasps seem pretty weak". Bridge log: EVERY close ended at 0-8 mm
+  (7.8 mm on the two that lifted something, 0-2 mm on the others). A domino held across its thickness
+  reads ~16 mm, across its width ~26 mm, so the fingers never closed on a face: they caught an edge or
+  corner, or nothing. At each close the TCP was 13-18 mm above the table with the hand tilted ~40 deg
+  (hand z-axis about (-0.65, 0, -0.76)). With bare rigid pads a tilted pinch slides off the domino's
+  edge. The last attempts were at y -0.19..-0.20, near the right shelf. Grasp lying dominoes so the pads
+  close flat on two opposite faces (fingers square to those faces), and check the measured width against
+  16/26 mm after the close: if it is far below, it is a miss, not a hold.
