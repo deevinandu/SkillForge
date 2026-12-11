@@ -373,3 +373,9 @@ Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
   edge. The last attempts were at y -0.19..-0.20, near the right shelf. Grasp lying dominoes so the pads
   close flat on two opposite faces (fingers square to those faces), and check the measured width against
   16/26 mm after the close: if it is far below, it is a miss, not a hold.
+- Real trial 8 (0.1.6, seed 20, 2026-12-10 20:04): stopped by the force limit at step 319, on the FIRST
+  pick. Going for domino_4 (on its narrow side), the hand descended to TCP z 24 mm within 8-10 mm of the
+  domino's centre and hit domino_4 itself, knocking it (operator: "the arm hit one of the dominoes while
+  going to pick the first"). Video: runs/real/20261210-200402-hw-*/video/episode_20.gif. The descent
+  must keep the fingers and hand body clear of the domino it is about to pinch: open wide and centred,
+  check the hand's lowest point against the domino's top (25.6 mm on its narrow side) before going down.

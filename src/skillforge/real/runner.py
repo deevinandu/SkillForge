@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
@@ -301,6 +302,25 @@ def _arrays(task: TaskSpec, obs_list, act_list, cmd_list, grip_list) -> dict[str
 VIDEO_WIDTH = 480  # px: the trial GIF's width cap (see run_trial)
 
 
+def _live(out: Path, frame: np.ndarray, n: int, obs, q) -> None:
+    """While a trial runs: `live.jpg` (the latest frame) and a line per frame in `live.log` (step, time,
+    tool position, finger opening, j4 and j6), so someone can watch a trial as it happens and see, after
+    an e-stop, where the arm was. The runner holds the only camera during a trial."""
+    try:
+        import imageio.v2 as iio
+
+        tmp = out / "live.tmp.jpg"
+        iio.imwrite(tmp, frame)
+        os.replace(tmp, out / "live.jpg")
+        qq = np.asarray(q, dtype=float)
+        j = f" j4 {qq[3]:+.2f} j6 {qq[5]:+.2f}" if qq.size >= 7 else ""
+        with (out / "live.log").open("a") as f:
+            f.write(f"{n} t {float(obs.t):.1f} ee {np.round(np.asarray(obs.ee_pos, float), 3).tolist()} "
+                    f"w {1000 * float(obs.gripper_width):.1f} mm{j}\n")
+    except Exception:  # noqa: BLE001 (watching must never stop a trial)
+        pass
+
+
 def run_trial(env: RealEnv, skill: Skill, task: TaskSpec, seed: int, labeller: Labeller, out: Path | None = None,
               video_every: int = 4, judge=None, critic=None) -> tuple[Episode, Trial]:
     """`judge`: T6's `VLMJudge` (or anything with `judge(task, images) -> verdict`). Each call is
@@ -331,6 +351,7 @@ def run_trial(env: RealEnv, skill: Skill, task: TaskSpec, seed: int, labeller: L
                 # 356 MB GIF, and the runner died after the label, before real.json was written
                 k = -(-img.shape[1] // VIDEO_WIDTH)
                 frames.append(np.ascontiguousarray(img[::k, ::k]))
+                _live(out, frames[-1], n, obs, q)
             if info.success or info.terminated:
                 auto, terminated = info.success, info.terminated
                 break

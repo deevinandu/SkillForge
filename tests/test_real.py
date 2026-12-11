@@ -991,3 +991,14 @@ def test_ctrl_c_stops_the_arm_and_keeps_the_record(stub_task, tmp_path):
     assert (tmp_path / "arrays" / "episode_0.npz").exists()
     ep = json.loads((tmp_path / "episodes.jsonl").read_text().splitlines()[0])
     assert ep["failure"] == "exception" and "Ctrl-C" in ep["failure_detail"]
+
+
+def test_a_trial_writes_a_live_frame_and_log_to_watch(stub_task, tmp_path):
+    from skillforge.real.runner import Label, run_trial
+
+    env, cell = cell_env(stub_task)
+    env.render = lambda: np.zeros((48, 64, 3), dtype=np.uint8)  # a camera frame
+    run_trial(env, PickPlace(), stub_task, 0, Fixed(Label(True)), tmp_path)
+    assert (tmp_path / "live.jpg").exists()
+    lines = (tmp_path / "live.log").read_text().splitlines()
+    assert lines and " ee " in lines[0] and " w " in lines[0]
