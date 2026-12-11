@@ -347,3 +347,11 @@ Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
   every close, so loose grasps). A hard knock on the fingers (the can trials' table and rim force stops)
   seems to cause it. reset.sh now re-homes the gripper and checks it opens to ~80 mm before every trial.
   Trial 4's slip may have the same cause: treat it as weak evidence about the skill.
+- Real trial 6 (0.1.5, seed 20, gripper calibrated: 80 mm open) ran ~130 s and was stopped by the operator; the
+  runner saved no episode record, only the bridge log. Gripper widths: grasp 1 closed to ~34 mm and held for 23 s
+  (picked, carried, put down), then two more closes went to ~4 mm and ~1 mm (nothing in the fingers). Operator:
+  "it picked it up and placed it; when it picked it again it slipped and it didn't see the new position and went to
+  the original position of the domino". 34 mm is outside the camera's hold band (19.6-30.6 mm), so the camera
+  never booked that hold; the skill then works from its own put-down belief (`ovr`) and its smoothed estimate (`sm`),
+  which can point at where the domino was, not where it is. After a slip, re-measure from above and trust the
+  camera's fresh estimate, not a remembered pose.
