@@ -123,3 +123,31 @@ def test_the_camera_height_error_comes_from_the_seed_and_tilts_with_x():
         draws.append(e._cal)
     assert draws[0] == draws[1] and draws[0] != draws[2]  # same seed, same error
     assert -0.003 <= draws[0][0] <= 0.012 and -0.01 <= draws[0][1] <= 0.03
+
+
+def test_the_new_arm_twin_has_the_measured_17_mm_finger_gap():
+    from skillforge.real.lab_twin import BASHFUL_PAD_GAP, make_env_bashful
+
+    assert BASHFUL_PAD_GAP == pytest.approx(0.017)
+    env = make_env_bashful(lab_task())
+    assert env.env.closed_pad_gap == pytest.approx(BASHFUL_PAD_GAP)
+    obs = env.reset(0)
+    hold = Action(mode="ee", ee_pos=obs.ee_pos.copy(), ee_quat=obs.ee_quat.copy(), gripper=1.0)
+    for _ in range(120):
+        obs, _ = env.step(hold)
+    m, d = env.env.model, env.env.data
+    pads = [g for g in range(m.ngeom) if m.geom_bodyid[g] in (m.body("left_finger").id, m.body("right_finger").id)
+            and m.geom_type[g] == 6 and m.geom_contype[g]]  # the two pad boxes
+    gap = abs(float(np.dot(d.geom_xpos[pads[0]] - d.geom_xpos[pads[1]], d.xmat[m.body("hand").id].reshape(3, 3)[:, 1])))
+    gap -= 2 * float(m.geom_size[pads[0]][1])  # centre distance minus the two half thicknesses
+    assert obs.gripper_width < 0.003 and gap == pytest.approx(BASHFUL_PAD_GAP, abs=0.002)  # reads ~0, pads ~17 mm apart
+
+
+def test_perception_books_holds_on_the_pads_opening():
+    from types import SimpleNamespace as NS
+
+    from skillforge.real.background import TablePerception
+
+    t = TablePerception(NS(radius=0.0254), None, "fixed", pad_gap=0.017)
+    assert t._opening(NS(gripper_width=0.034)) == pytest.approx(0.051)  # a 50.8 mm can reads ~34 mm
+    assert t._holding(NS(gripper_width=0.034)) and not t._holding(NS(gripper_width=0.0))  # 0 = closed on nothing
