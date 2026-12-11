@@ -232,14 +232,15 @@ def make_lab_env(task: TaskSpec, *, extrinsics: str | Path, port: int = 8765, sp
     # mid-carry on the twin; measure-once built the full pyramid on the twin for all three real
     # trial layouts). "background": live estimates in a thread (half-size frames). "inline": in the step.
     from .background import BackgroundEstimator, MeasureOnce, TablePerception
+    from .lab_twin import BASHFUL_PAD_GAP  # the lab arm's fingers: 17 mm apart at a 0 reading
 
     if getattr(estimator, "needs_frames", False):
         if perception == "table" and isinstance(estimator, DominoEstimator):
             from .dominoes import DominoTablePerception
 
-            estimator = DominoTablePerception(estimator, frames, CAMERA)
+            estimator = DominoTablePerception(estimator, frames, CAMERA, pad_gap=BASHFUL_PAD_GAP)
         elif perception == "table":
-            estimator = TablePerception(estimator, frames, CAMERA)
+            estimator = TablePerception(estimator, frames, CAMERA, pad_gap=BASHFUL_PAD_GAP)
         elif perception == "once":
             estimator = MeasureOnce(estimator, frames, CAMERA)
         elif perception == "background" and background:

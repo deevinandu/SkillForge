@@ -386,3 +386,17 @@ Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
   franka-interface ended the skill (BridgeError: robot_ended_skill). Same trap as trial 6's end push. Plan
   every approach so that j4 stays > -2.8 and j6 < 2.6, e.g. approach dominoes near the base from farther
   out or with less tilt; if IK needs a joint at its limit, choose another approach instead of waiting.
+
+## The lab arm's fingers cannot close below 17 mm (2026-12-10 20:40, measured)
+The fingers are mounted 17 mm wide: fully closed the pads stay ~17 mm apart while the gripper READS 0, and
+fully open they are ~96 mm apart at a reading of 80. This is mechanical; software cannot close it. Every
+domino trial on this arm ran this way, so read old widths as reading + 17 mm (trial 7's "7.8 mm" holds were
+the 25.6 mm width; trial 9's 33-35 mm was the 50.8 mm length). The twins now build the hand this way
+(closed_pad_gap 0.017) and perception books holds on reading + 17 mm.
+- A domino's 16.2 mm THICKNESS cannot be pinched at all (0.8 mm short). Its 25.6 mm WIDTH can (reads ~8.6 mm),
+  and its 50.8 mm LENGTH can (reads ~34 mm, the weak end pinch).
+- Lying FLAT: the width is horizontal, so pinch it from above across the width (pads on the two long edges).
+- On its NARROW SIDE: the width is vertical, so from above only the thickness (impossible) or the length
+  (weak) is reachable. Either tip it flat first with the closed gripper, then pinch across the width, or
+  come in tilted so the pads close across the width.
+- A hold across the width reads ~8.6 mm, NOT ~0: a close that ends at ~0 is a miss.

@@ -41,6 +41,11 @@ FORCE_LIMIT = 20.0  # N, RealEnv's SafetyLimits.force
 # cans released with ~0 mm to spare, the farthest stalled 2 mm into the table and was held there). Earlier
 # trials read them within 2 mm. The twin draws a height error b + g (x - CAL_X0) per episode in this range.
 CAL_X0 = 0.45
+# The lab arm's fingers are mounted 17 mm wide (2026-12-10, measured by the operator): fully closed the
+# pads stay 17 mm apart while the gripper reads 0, and fully open they are ~96 mm apart at a reading of 80.
+# Nothing thinner than 17 mm (a domino's 16 mm thickness) can be pinched; a domino held across its 25.6 mm
+# width reads ~9 mm. The twin builds the sim hand that way; perception compares reading + gap.
+BASHFUL_PAD_GAP = 0.017
 CAL_Z = ((-0.003, 0.012), (-0.01, 0.03))
 
 
@@ -104,12 +109,13 @@ class LabTwinEnv:
     def _view(self, obs: Observation) -> Observation:
         ee = np.asarray(obs.ee_pos, dtype=float)
         self._ee_hist.append(ee.copy())
-        width = float(obs.gripper_width)
+        gap = float(getattr(self.env, "closed_pad_gap", 0.0) or 0.0)
+        width = float(obs.gripper_width) + gap  # the pads' opening
         if self._held is None:
             near = [(float(np.linalg.norm(obs.objects[n].pos - ee)), n) for n in self._width if n in obs.objects]
             if near:
                 d, n = min(near)
-                if d < 0.05 and 0.004 < width < self._width[n] + SLACK:  # just closed on it
+                if d < 0.05 and gap + 0.004 < width < self._width[n] + SLACK:  # just closed on it
                     at = min(self._ee_hist, key=lambda e: float(e[2]))
                     self._held, self._offset = n, self._record[n] - at
         elif width >= self._width[self._held] + SLACK:  # let go
@@ -215,6 +221,7 @@ def bashful_motion() -> dict:
 def make_env_bashful(task: TaskSpec, **kwargs) -> LabTwinEnv:
     """The lab twin with the new arm's measured gripper (BASHFUL_GRIP), the real runner's wrist
     guard (2026-12-09: the real arm shook at j6 ~3 rad; the sim arm does not), franka-interface's
-    walls, the runner's motion limits (bashful_motion, 2026-12-10) and the camera's calibration drift (CAL_Z)."""
+    walls, the runner's motion limits (bashful_motion, 2026-12-10), the camera's calibration drift (CAL_Z)
+    and its fingers' 17 mm closed gap (BASHFUL_PAD_GAP)."""
     return LabTwinEnv(task, **{**BASHFUL_GRIP, "wrist_guard": True, "franka_walls": True, **bashful_motion(),
-                               "cal_z": CAL_Z, **kwargs})
+                               "cal_z": CAL_Z, "closed_pad_gap": BASHFUL_PAD_GAP, **kwargs})

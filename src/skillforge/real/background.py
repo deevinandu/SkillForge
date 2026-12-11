@@ -183,9 +183,13 @@ class TablePerception:
     def __init__(self, estimator, frames, camera: str, *, hold_radius: float = 0.05, empty: float = 0.004,
                  slack: float = 0.005, clear_z: float = 0.20, moved: float = 0.025, period: float = 1.0,
                  sync: bool = False, remeasure: bool = True, clock=time.monotonic,
-                 shadow: float = 0.15, base_xy=(0.0, 0.0), grasp_window: int = 40):
+                 shadow: float = 0.15, base_xy=(0.0, 0.0), grasp_window: int = 40, pad_gap: float = 0.0):
         self.inner, self.frames, self.camera = estimator, frames, camera
-        self.hold_radius, self.empty, self.slack = hold_radius, empty, slack
+        # pad_gap: metres between the fingertip pads when the gripper reads 0 (the lab arm's fingers sit
+        # 17 mm apart fully closed: lab_twin.BASHFUL_PAD_GAP). Every hold check uses the pads' opening,
+        # reading + pad_gap; `empty` is the opening at which the fingers count as closed on nothing.
+        self.pad_gap = float(pad_gap)
+        self.hold_radius, self.empty, self.slack = hold_radius, empty + self.pad_gap, slack
         self.clear_z, self.moved, self.period, self.sync, self.remeasure = clear_z, moved, period, sync, remeasure
         self.clock = clock
         self.shadow, self.base_xy, self.grasp_window = shadow, np.asarray(base_xy, dtype=float), grasp_window
@@ -322,9 +326,13 @@ class TablePerception:
         w = self._width_hist
         return len(w) >= 2 and max(w) - w[-1] >= 0.005 and w[-1] <= w[-2] + 0.0005
 
+    def _opening(self, obs) -> float:
+        """The pads' opening: the gripper's reading plus the gap they keep when it reads 0."""
+        return float(obs.gripper_width) + self.pad_gap
+
     def _holding(self, obs) -> bool:
         d = 2 * float(getattr(self.inner, "radius", 0.0) or 0.0)
-        return d > 0 and self.empty < float(obs.gripper_width) < d + self.slack
+        return d > 0 and self.empty < self._opening(obs) < d + self.slack
 
     def estimate(self, frames, obs: Observation | None = None) -> dict[str, Estimate]:
         if not self.pos:
@@ -332,7 +340,7 @@ class TablePerception:
         if obs is not None and self.pos:
             ee = np.asarray(obs.ee_pos, dtype=float)
             self._ee_hist.append(ee.copy())
-            self._width_hist.append(float(obs.gripper_width))
+            self._width_hist.append(self._opening(obs))
             holding = self._holding(obs)
             if holding and self.held is None and self._grasped():  # just closed on something: the nearest can within reach
                 at = min(self._ee_hist, key=lambda e: float(e[2]))  # the hand at the grasp (see the docstring)
@@ -341,7 +349,7 @@ class TablePerception:
                     self.held, self.offset = n, p - at
                     self.version += 1
             elif not holding and self.held is not None:
-                if float(obs.gripper_width) <= self.empty:  # collapsed: it slipped out
+                if self._opening(obs) <= self.empty:  # collapsed: it slipped out
                     self.dropped.add(self.held)
                     self.events.append(f"perception:slip:{self.held}")
                 else:  # let go: it stays where the hand was lowest, not where the width reading said so

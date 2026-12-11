@@ -225,9 +225,11 @@ BASHFUL_FY, BASHFUL_SIZE, BASHFUL_PRINCIPAL = 912.0, (720, 1280), (656.8, 369.8)
 def make_env_bashful(task: TaskSpec, **kwargs) -> CameraTwinEnv:
     """The camera twin of the new arm: its calibrated camera at the trial resolution, on the lab twin
     with its measured gripper (`lab_twin.BASHFUL_GRIP`)."""
-    from .lab_twin import BASHFUL_GRIP, bashful_motion
+    from .lab_twin import BASHFUL_GRIP, BASHFUL_PAD_GAP, bashful_motion
 
     kw = {"extrinsics": BASHFUL_EXTRINSICS, "fy": BASHFUL_FY, "size": BASHFUL_SIZE, "principal": BASHFUL_PRINCIPAL,
-          "wrist_guard": True, "franka_walls": True,
+          "wrist_guard": True, "franka_walls": True, "closed_pad_gap": BASHFUL_PAD_GAP,
           **BASHFUL_GRIP, **bashful_motion()}
-    return CameraTwinEnv(task, **{**kw, **kwargs})
+    kw = {**kw, **kwargs}
+    kw["table_kw"] = {"pad_gap": BASHFUL_PAD_GAP, **(kw.get("table_kw") or {})}
+    return CameraTwinEnv(task, **kw)

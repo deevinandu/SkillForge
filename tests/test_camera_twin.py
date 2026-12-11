@@ -127,6 +127,6 @@ def test_the_new_arm_camera_twin_renders_at_the_trial_resolution_with_its_princi
             pytest.skip("no GL backend for offscreen rendering")
         assert f.depth.shape == (720, 1280) and e.pose_source == "calibration"
         assert np.allclose(f.K[:2, 2], BASHFUL_PRINCIPAL)
-        assert f.T_world_cam[2, 3] == pytest.approx(0.5163, abs=1e-3)  # the table-height-corrected calibration
+        assert f.T_world_cam[2, 3] == pytest.approx(0.5147, abs=1e-3)  # re-levelled to the table, 2026-12-10
     finally:
         e.close()

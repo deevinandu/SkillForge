@@ -784,7 +784,7 @@ class DominoTablePerception(TablePerception):
         on the next measurement."""
         w = 2 * float(self.inner.radius)
         self.empty = w - self.grip_margin
-        g = float(obs.gripper_width)
+        g = self._opening(obs)
         self._widths = (self._widths + [g])[-self.settle:]
         band = w - self.grip_margin < g < w + self.slack
         if self.held is not None:
