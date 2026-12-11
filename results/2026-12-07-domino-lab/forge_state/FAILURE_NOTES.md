@@ -416,3 +416,11 @@ Change: Version 0.1.1 stops pinching a domino that lies on its narrow side acros
 Why it still fails / next: The remaining failures are in `_stand`'s carry-to-upright of a flat domino held by its width (mostly domino_4, whose spot at x 0.542 is stood first), not in the grasp. A `PROBE_STAND` run showed 5/8 dev seeds (100000-100002, 100005, 100007) holding the domino (width 7-9 mm, camera-booked hold) and then timing out in the carry `_goto` toward R1, 0.4-0.9 rad short, with j5 at its -2.85 limit (j1 -1.3, j3 +1.3) or j6 at the 2.8 cap; the retry then ends as `collision` (link4-shelf_3, finger-table). In 100003 and 100004 a side domino was carried (width 32 mm until release) and dropped, yet the camera still reported it on its side at its old spot, so the next pinches went to empty table (`grasp_miss` x3-4); I can't tell whether that record is stale or the domino really stayed. Already tried without effect: 25 runtime IK iterations, a z 0.22 turn waypoint before the hover, and staging every relay with its length along y (worse: early hand-shelf_left and wrist trips). Next attempt: plan the carry in joint space (solve the place hover with the planner's 40-iteration IK from the lift configuration, then interpolate the joints), or pick staging spots and headings whose lift→hover path keeps j5 and j6 off their limits. Also re-measure and search near the drop point when a dropped domino's camera record doesn't move.
 Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
 
+- Real trial 11 (0.1.7, data run at bar 0, seed 20 layout accepted as is, 2026-12-10 22:14): ended at ~15 s
+  on the FIRST pick. The hand went over domino_4 near the base, (0.34, 0.13, 0.06), with j6 at the 2.80 cap
+  and j4 at -2.74. There the commanded hand jumped ~2 cm back and forth every 0.2 s (the IK at the wrist cap),
+  then j1/j3 shook at 2.1-2.5 rad/s, 5x the commanded 0.4 rad/s, so the arm's own controller went unstable.
+  franka-interface ended the skill. Operator: "it started jerking". The fourth time the near-base pose has
+  ended a run (trials 6, 9, 10, 11). Domino_4's spot (0.353, 0.133) is reachable only with the wrist at
+  its cap when the hand points straight down: approach it tilted AWAY from the base, from farther out, or
+  push/roll it outward first; never plan a pose with j6 > 2.6 or j4 < -2.6. Video on the lab PC.

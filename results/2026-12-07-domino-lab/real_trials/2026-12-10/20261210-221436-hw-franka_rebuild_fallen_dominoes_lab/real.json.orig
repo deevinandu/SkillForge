@@ -1,0 +1,221 @@
+{
+  "mode": "hardware",
+  "task_id": "franka_rebuild_fallen_dominoes_lab",
+  "skill": "scratch",
+  "skill_version": "0.1.7",
+  "limits": {
+    "ee_speed": 0.05,
+    "ee_ang_speed": 0.5,
+    "joint_speed": 0.4,
+    "force": 20.0,
+    "watchdog_periods": 2.0,
+    "joint_accel": 1.5
+  },
+  "workspace": {
+    "lo": [
+      0.22999999999999995,
+      -0.28300000000000003,
+      0.005
+    ],
+    "hi": [
+      0.7128,
+      0.31000000000000005,
+      0.6
+    ]
+  },
+  "aborted_seeds": [],
+  "auto_vs_label": {
+    "n": 1,
+    "agree": 1,
+    "auto_only": 0,
+    "label_only": 0,
+    "rate": 1.0,
+    "ci95": [
+      0.20654329147389294,
+      1.0
+    ]
+  },
+  "trials": [
+    {
+      "seed": 20,
+      "label_success": false,
+      "label_source": "operator",
+      "label_failure": "other",
+      "note": "",
+      "auto_success": false,
+      "vlm_success": null,
+      "n_steps": 299,
+      "stopped": "exception:BridgeError",
+      "safety_events": [
+        [
+          1,
+          "safety:watchdog"
+        ],
+        [
+          3,
+          "safety:watchdog"
+        ],
+        [
+          3,
+          "safety:joint_speed"
+        ],
+        [
+          3,
+          "safety:joint_accel"
+        ],
+        [
+          7,
+          "safety:ee_speed"
+        ],
+        [
+          9,
+          "safety:ee_speed"
+        ],
+        [
+          11,
+          "safety:ee_speed"
+        ],
+        [
+          13,
+          "safety:ee_speed"
+        ],
+        [
+          194,
+          "safety:joint_accel"
+        ],
+        [
+          195,
+          "safety:ee_speed"
+        ],
+        [
+          200,
+          "safety:joint_speed"
+        ],
+        [
+          200,
+          "safety:joint_accel"
+        ],
+        [
+          200,
+          "safety:ee_speed"
+        ],
+        [
+          202,
+          "safety:ee_speed"
+        ],
+        [
+          216,
+          "safety:joint_speed"
+        ],
+        [
+          261,
+          "safety:ee_speed"
+        ],
+        [
+          262,
+          "safety:joint_accel"
+        ],
+        [
+          265,
+          "safety:ee_speed"
+        ],
+        [
+          272,
+          "safety:joint_speed"
+        ],
+        [
+          276,
+          "safety:ee_speed"
+        ],
+        [
+          281,
+          "safety:ee_speed"
+        ],
+        [
+          299,
+          "safety:exception:BridgeError"
+        ]
+      ],
+      "targets": {
+        "domino_1": {
+          "pos": [
+            0.43878320666688375,
+            0.14675207956875835,
+            0.0081
+          ],
+          "quat": [
+            0.68900991685231,
+            0.15895072972205254,
+            -0.68900991685231,
+            0.15895072972205254
+          ],
+          "yaw_offset": 0.453455600387751
+        },
+        "domino_2": {
+          "pos": [
+            0.39727604718932635,
+            -0.1047813901862386,
+            0.0128
+          ],
+          "quat": [
+            0.4938406693367263,
+            0.4938406693367263,
+            -0.5060843737056641,
+            -0.5060843737056641
+          ],
+          "yaw_offset": -1.5952843473850034
+        },
+        "domino_3": {
+          "pos": [
+            0.4815990421526747,
+            -0.10522884581542319,
+            0.0128
+          ],
+          "quat": [
+            0.45494983810048945,
+            0.45494983810048945,
+            0.5413138136167768,
+            0.5413138136167768
+          ],
+          "yaw_offset": 1.7437397237820682
+        },
+        "domino_4": {
+          "pos": [
+            0.3530411852719448,
+            0.13257886325114385,
+            0.0128
+          ],
+          "quat": [
+            0.44135247675136285,
+            0.44135247675136285,
+            0.552456325210815,
+            0.552456325210815
+          ],
+          "yaw_offset": 1.7934637396782693
+        }
+      },
+      "measured": {
+        "domino_1.placed_dx": 0.10526691966393437,
+        "domino_1.placed_dy": 0.3011514348376973,
+        "domino_1.place_error": 0.03683449558167115,
+        "domino_1.placed_dyaw": 0.24497866312686423,
+        "domino_2.placed_dx": -0.06198680827622188,
+        "domino_2.placed_dy": 0.07672514660079682,
+        "domino_2.place_error": 0.001677210528038493,
+        "domino_2.placed_dyaw": -0.03123983343026815,
+        "domino_3.placed_dx": 0.131010824202328,
+        "domino_3.placed_dy": -0.2894510769144296,
+        "domino_3.place_error": 0.010315467842206346,
+        "domino_3.placed_dyaw": 0.09347678115858926,
+        "domino_4.placed_dx": -0.09694165997167814,
+        "domino_4.placed_dy": -0.07204857102485782,
+        "domino_4.place_error": 0.026586724289238608,
+        "domino_4.placed_dyaw": 1.7016960206944711
+      },
+      "arrays": "arrays/episode_20.npz",
+      "video": "video/episode_20.gif",
+      "critic": []
+    }
+  ],
+  "created_at": "2026-12-11T03:15:30+00:00"
+}
