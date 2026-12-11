@@ -72,3 +72,8 @@ All six cans placed and verified, no failed stage, no collision or force stop. W
 lab motion limits (0.2.5), rigid pads (0.2.6), camera height calibration from the cans' known start height
 (0.2.7), the 17 mm finger gap and an insert that ends on touchdown (0.2.8). It used the whole 2400-step budget,
 so keep it from getting slower; the estimator's auto success call said no while the operator said yes.
+
+## Real trial 5, 2026-12-10 22:30 (0.2.9): SUCCESS again, the full pyramid
+All six cans placed and verified, no failed stage, no guard. Two pyramid successes in two runs (0.2.8, 0.2.9).
+It still used the whole 2400-step budget: the last can finished ~5 s before the end. A faster skill leaves room
+for the camera to check the result.

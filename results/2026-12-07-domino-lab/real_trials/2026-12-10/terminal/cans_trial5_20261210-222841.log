@@ -1,0 +1,40 @@
+== 1. control PC
+franka-interface is ready
+== 2. skill
+skill results/2026-12-09-cans-bashful/place_in_order_0.2.9.py:PlaceInOrder (version 0.2.9)
+version 0.2.9 is already registered for franka_stack_can_pyramid_bashful
+== 3. approval
+Approve franka_stack_can_pyramid_bashful@0.2.9 for the real arm as 'malavikm'? [y/N] approved franka_stack_can_pyramid_bashful@0.2.9 for hardware by malavikm (code 8a900c75d3f6)
+== 4. dry run (sim, the arm's safety layer), seeds 0-2
+seed 0: success in 2070 steps, safety: ['safety:joint_accel', 'safety:joint_speed']
+seed 1: success in 2125 steps, safety: ['safety:joint_accel', 'safety:joint_speed']
+seed 2: object_dropped in 180 steps, safety: ['safety:force', 'safety:joint_accel', 'safety:joint_speed']
+place_in_order@0.2.9 on franka_stack_can_pyramid_bashful: 2/3 = 67% (95% CI 21%-94%); failures: object_dropped=1
+wrote /home/student/Echo_Project/SkillForge/runs/real/20261210-222853-dry-franka_stack_can_pyramid_bashful
+== 5. real trial, seed 0, speed 0.1 m/s
+REAL ARM. Arm blue, table clear except the task's objects, someone at the e-stop? [y/N] Homing the arm (frankapy reset_arm.py) ...
+WARNING:root:autolab_core not installed as catkin package, RigidTransform ros methods will be unavailable
+Starting robot
+Reset with joints
+Opening Grippers
+arm at frankapy home (max joint error 0.0006 rad)
+Homing the gripper (franka_gripper homing) ...
+gripper open 81.3 mm
+place_in_order_0.2.9@0.2.9 approved for hardware by malavikm at 2026-12-11T03:28:52+00:00
+tool speed limit 0.1 m/s; a person must be at the e-stop. Placement picture: /home/student/Echo_Project/SkillForge/runs/real/20261210-223028-hw-franka_stack_can_pyramid_bashful/placement.png
+free placement: put the objects anywhere in the start area; the sim predicts each layout (50 runs). Layouts and predictions: /home/student/Echo_Project/SkillForge/runs/real/20261210-223028-hw-franka_stack_can_pyramid_bashful/layouts/
+
+trial 0: put the 6 objects anywhere in the start area (x 0.30..0.62 m out from the base, y -0.30..-0.02 m), standing up, spread apart.
+Enter when placed (a = abort): not yet:
+  - cyl_3 at x=0.62 y=-0.06 is outside the start area (x 0.30..0.62, y -0.30..-0.02)
+Enter when placed (a = abort): not yet:
+  - cyl_3 at x=0.62 y=-0.06 is outside the start area (x 0.30..0.62, y -0.30..-0.02)
+Enter when placed (a = abort): not yet:
+  - cyl_3 at x=0.62 y=-0.06 is outside the start area (x 0.30..0.62, y -0.30..-0.02)
+Enter when placed (a = abort): layout ok; running the sim on it...
+sim predicts 50/50 for this layout (95% CI 93%-100%)
+Enter = run the trial, r = re-measure, a = abort: estimator says: no success
+did it succeed? [y/n] note (optional): seed 0: success in 2400 steps, safety: ['safety:joint_accel', 'safety:joint_speed', 'safety:watchdog']
+place_in_order@0.2.9 on franka_stack_can_pyramid_bashful: 1/1 = 100% (95% CI 21%-100%); failures: none
+wrote /home/student/Echo_Project/SkillForge/runs/real/20261210-223028-hw-franka_stack_can_pyramid_bashful
+stopping bridge (760645)

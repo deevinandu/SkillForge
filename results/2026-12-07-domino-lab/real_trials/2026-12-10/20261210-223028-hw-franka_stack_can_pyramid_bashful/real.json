@@ -1,0 +1,574 @@
+{
+  "mode": "hardware",
+  "task_id": "franka_stack_can_pyramid_bashful",
+  "skill": "place_in_order",
+  "skill_version": "0.2.9",
+  "limits": {
+    "ee_speed": 0.1,
+    "ee_ang_speed": 0.5,
+    "joint_speed": 0.4,
+    "force": 20.0,
+    "watchdog_periods": 2.0,
+    "joint_accel": 1.5,
+    "wrist_j6_max": 2.7
+  },
+  "workspace": {
+    "lo": [
+      0.205,
+      -0.275,
+      0.005
+    ],
+    "hi": [
+      0.735,
+      0.188,
+      0.6
+    ]
+  },
+  "aborted_seeds": [],
+  "auto_vs_label": {
+    "n": 1,
+    "agree": 0,
+    "auto_only": 0,
+    "label_only": 1,
+    "rate": 0.0,
+    "ci95": [
+      0.0,
+      0.7934567085261071
+    ]
+  },
+  "trials": [
+    {
+      "seed": 0,
+      "label_success": true,
+      "label_source": "operator",
+      "label_failure": null,
+      "note": "",
+      "auto_success": false,
+      "vlm_success": null,
+      "n_steps": 2400,
+      "stopped": null,
+      "safety_events": [
+        [
+          1,
+          "safety:watchdog"
+        ],
+        [
+          1,
+          "safety:joint_speed"
+        ],
+        [
+          1,
+          "safety:joint_accel"
+        ],
+        [
+          41,
+          "safety:watchdog"
+        ],
+        [
+          121,
+          "safety:watchdog"
+        ],
+        [
+          125,
+          "safety:watchdog"
+        ],
+        [
+          146,
+          "safety:joint_speed"
+        ],
+        [
+          169,
+          "safety:joint_accel"
+        ],
+        [
+          188,
+          "safety:joint_accel"
+        ],
+        [
+          212,
+          "safety:joint_accel"
+        ],
+        [
+          228,
+          "safety:joint_accel"
+        ],
+        [
+          270,
+          "safety:joint_accel"
+        ],
+        [
+          294,
+          "safety:joint_accel"
+        ],
+        [
+          301,
+          "safety:joint_accel"
+        ],
+        [
+          389,
+          "safety:joint_accel"
+        ],
+        [
+          410,
+          "safety:joint_accel"
+        ],
+        [
+          429,
+          "safety:joint_speed"
+        ],
+        [
+          444,
+          "safety:joint_accel"
+        ],
+        [
+          450,
+          "safety:joint_accel"
+        ],
+        [
+          451,
+          "safety:joint_speed"
+        ],
+        [
+          493,
+          "safety:joint_accel"
+        ],
+        [
+          509,
+          "safety:joint_accel"
+        ],
+        [
+          533,
+          "safety:joint_accel"
+        ],
+        [
+          538,
+          "safety:joint_accel"
+        ],
+        [
+          548,
+          "safety:joint_accel"
+        ],
+        [
+          579,
+          "safety:joint_accel"
+        ],
+        [
+          590,
+          "safety:joint_accel"
+        ],
+        [
+          615,
+          "safety:joint_accel"
+        ],
+        [
+          623,
+          "safety:joint_accel"
+        ],
+        [
+          710,
+          "safety:joint_accel"
+        ],
+        [
+          731,
+          "safety:joint_accel"
+        ],
+        [
+          752,
+          "safety:joint_speed"
+        ],
+        [
+          765,
+          "safety:joint_accel"
+        ],
+        [
+          771,
+          "safety:joint_accel"
+        ],
+        [
+          772,
+          "safety:joint_speed"
+        ],
+        [
+          782,
+          "safety:joint_accel"
+        ],
+        [
+          848,
+          "safety:joint_accel"
+        ],
+        [
+          872,
+          "safety:joint_accel"
+        ],
+        [
+          879,
+          "safety:joint_accel"
+        ],
+        [
+          881,
+          "safety:joint_accel"
+        ],
+        [
+          889,
+          "safety:joint_accel"
+        ],
+        [
+          922,
+          "safety:joint_accel"
+        ],
+        [
+          933,
+          "safety:joint_accel"
+        ],
+        [
+          958,
+          "safety:joint_accel"
+        ],
+        [
+          966,
+          "safety:joint_accel"
+        ],
+        [
+          999,
+          "safety:joint_accel"
+        ],
+        [
+          1054,
+          "safety:joint_accel"
+        ],
+        [
+          1075,
+          "safety:joint_accel"
+        ],
+        [
+          1109,
+          "safety:joint_accel"
+        ],
+        [
+          1115,
+          "safety:joint_accel"
+        ],
+        [
+          1116,
+          "safety:joint_speed"
+        ],
+        [
+          1124,
+          "safety:joint_accel"
+        ],
+        [
+          1233,
+          "safety:joint_accel"
+        ],
+        [
+          1251,
+          "safety:joint_accel"
+        ],
+        [
+          1265,
+          "safety:watchdog"
+        ],
+        [
+          1275,
+          "safety:joint_accel"
+        ],
+        [
+          1281,
+          "safety:joint_accel"
+        ],
+        [
+          1295,
+          "safety:joint_accel"
+        ],
+        [
+          1341,
+          "safety:joint_accel"
+        ],
+        [
+          1353,
+          "safety:joint_accel"
+        ],
+        [
+          1377,
+          "safety:joint_accel"
+        ],
+        [
+          1463,
+          "safety:joint_accel"
+        ],
+        [
+          1483,
+          "safety:joint_accel"
+        ],
+        [
+          1491,
+          "safety:joint_accel"
+        ],
+        [
+          1498,
+          "safety:joint_speed"
+        ],
+        [
+          1498,
+          "safety:joint_accel"
+        ],
+        [
+          1517,
+          "safety:watchdog"
+        ],
+        [
+          1522,
+          "safety:joint_speed"
+        ],
+        [
+          1530,
+          "safety:joint_accel"
+        ],
+        [
+          1598,
+          "safety:joint_accel"
+        ],
+        [
+          1615,
+          "safety:joint_accel"
+        ],
+        [
+          1639,
+          "safety:joint_accel"
+        ],
+        [
+          1645,
+          "safety:joint_accel"
+        ],
+        [
+          1657,
+          "safety:joint_accel"
+        ],
+        [
+          1713,
+          "safety:joint_accel"
+        ],
+        [
+          1724,
+          "safety:joint_accel"
+        ],
+        [
+          1749,
+          "safety:joint_accel"
+        ],
+        [
+          1757,
+          "safety:joint_accel"
+        ],
+        [
+          1864,
+          "safety:joint_accel"
+        ],
+        [
+          1882,
+          "safety:joint_accel"
+        ],
+        [
+          1912,
+          "safety:joint_accel"
+        ],
+        [
+          1918,
+          "safety:joint_accel"
+        ],
+        [
+          1919,
+          "safety:joint_speed"
+        ],
+        [
+          1921,
+          "safety:watchdog"
+        ],
+        [
+          1941,
+          "safety:watchdog"
+        ],
+        [
+          1997,
+          "safety:joint_accel"
+        ],
+        [
+          2013,
+          "safety:joint_accel"
+        ],
+        [
+          2037,
+          "safety:joint_accel"
+        ],
+        [
+          2044,
+          "safety:joint_accel"
+        ],
+        [
+          2054,
+          "safety:joint_accel"
+        ],
+        [
+          2134,
+          "safety:joint_accel"
+        ],
+        [
+          2158,
+          "safety:joint_accel"
+        ],
+        [
+          2168,
+          "safety:joint_accel"
+        ],
+        [
+          2242,
+          "safety:joint_accel"
+        ],
+        [
+          2263,
+          "safety:joint_accel"
+        ],
+        [
+          2265,
+          "safety:joint_speed"
+        ],
+        [
+          2269,
+          "safety:watchdog"
+        ],
+        [
+          2272,
+          "safety:joint_accel"
+        ],
+        [
+          2297,
+          "safety:watchdog"
+        ],
+        [
+          2369,
+          "safety:watchdog"
+        ],
+        [
+          2377,
+          "safety:watchdog"
+        ]
+      ],
+      "targets": {
+        "cyl_1": {
+          "pos": [
+            0.3843854155015652,
+            -0.059166376554804,
+            0.0419
+          ],
+          "quat": [
+            0.9993800853948183,
+            0.0,
+            0.0,
+            0.035205751181386115
+          ],
+          "yaw_offset": 0.07042605567779033
+        },
+        "cyl_2": {
+          "pos": [
+            0.5060355983833918,
+            -0.06950209571914859,
+            0.0419
+          ],
+          "quat": [
+            0.999581647049864,
+            0.0,
+            0.0,
+            0.028922843585672584
+          ],
+          "yaw_offset": 0.05785375515942821
+        },
+        "cyl_3": {
+          "pos": [
+            0.6110873564316651,
+            -0.055611548380182625,
+            0.0419
+          ],
+          "quat": [
+            0.9996554585775327,
+            0.0,
+            0.0,
+            -0.026248126335851177
+          ],
+          "yaw_offset": -0.052502282547250534
+        },
+        "cyl_4": {
+          "pos": [
+            0.32693993177538716,
+            -0.15920772373575195,
+            0.0419
+          ],
+          "quat": [
+            0.9998686123775009,
+            0.0,
+            0.0,
+            -0.016209811297201223
+          ],
+          "yaw_offset": -0.032421042514738374
+        },
+        "cyl_5": {
+          "pos": [
+            0.4385226416588765,
+            -0.16901326894430574,
+            0.0419
+          ],
+          "quat": [
+            0.9995376815599522,
+            0.0,
+            0.0,
+            -0.03040432768136416
+          ],
+          "yaw_offset": -0.0608180280835868
+        },
+        "cyl_6": {
+          "pos": [
+            0.5632604364524447,
+            -0.15718737761054935,
+            0.0419
+          ],
+          "quat": [
+            0.9999563936213535,
+            0.0,
+            0.0,
+            0.009338675268837247
+          ],
+          "yaw_offset": 0.018677622026283175
+        }
+      },
+      "measured": {
+        "cyl_1.placed_dx": 0.00927641053757905,
+        "cyl_1.placed_dy": 0.007263978014657377,
+        "cyl_1.place_error": 0.008079065065420945,
+        "cyl_1.placed_dyaw": 0.0,
+        "cyl_2.placed_dx": 0.004755479758790426,
+        "cyl_2.placed_dy": 0.00859023475591738,
+        "cyl_2.place_error": 0.018137561184240075,
+        "cyl_2.placed_dyaw": 0.0,
+        "cyl_3.placed_dx": -0.009565788989550073,
+        "cyl_3.placed_dy": 0.005985114425746077,
+        "cyl_3.place_error": 0.0017250887099191446,
+        "cyl_3.placed_dyaw": 0.0,
+        "cyl_4.placed_dx": 0.024656435990556502,
+        "cyl_4.placed_dy": -0.0091867482588944,
+        "cyl_4.place_error": 0.020333604010100904,
+        "cyl_4.placed_dyaw": 0.0,
+        "cyl_5.placed_dx": 0.022815566454782665,
+        "cyl_5.placed_dy": -0.012719758999006181,
+        "cyl_5.place_error": 0.024574056719742998,
+        "cyl_5.placed_dyaw": 0.0,
+        "cyl_6.placed_dx": 0.022982452644863094,
+        "cyl_6.placed_dy": -0.004192353812758898,
+        "cyl_6.place_error": 0.020929109256906674,
+        "cyl_6.placed_dyaw": 0.0
+      },
+      "arrays": "arrays/episode_0.npz",
+      "video": "video/episode_0.gif",
+      "critic": []
+    }
+  ],
+  "created_at": "2026-12-11T03:34:53+00:00"
+}
