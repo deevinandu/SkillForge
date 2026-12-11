@@ -3,3 +3,4 @@
 One line per ACCEPTED round: <A|B|C> round <n>: <k>/50, <what changed>. The lab PC registers the best one.
 
 A r4: 2/50 rejected; camera height bias corrected from known resting heights (ZFIX); best so far; arrive guard kept: yes
+A r2: 4/50 rejected; night_A3 r2 (from the r4 line + stand guard, shelf-y cost): joint-space carry re-solved from several seed postures when it misses (JC_RESEED); best so far; arrive guard kept: yes
