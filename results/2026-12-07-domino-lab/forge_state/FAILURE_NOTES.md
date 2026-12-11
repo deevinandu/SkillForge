@@ -432,3 +432,11 @@ to stay under the old 2.90 guard, and that pinned wrist is what swung, froze and
 the dry run and both twins now stop at j6 >= 2.70 (`lab_limits().wrist_j6_max`). Plan with j6 <= 2.6; a pose
 that needs more is the wrong approach (come in tilted away from the base, from farther out, or move the
 domino outward first).
+
+## Every spot IS reachable within the 2.70 wrist limit (checked 2026-12-10 23:25, lab twin IK, no guard)
+Holding a standing domino across its 25.6 mm width (fingers along world y, tool point at z 0.035 over the spot):
+- tool z-axis tilted 0.3 rad TOWARD the base, z = (-0.30, 0, -0.96): j6 2.43 / 2.37 / 2.30 / 2.23 at spots
+  x 0.440 / 0.474 / 0.508 / 0.542, j4 -2.35..-1.96. Inside the limit at every spot, best at domino_4 (x 0.542).
+- tilted 0.3 or 0.5 rad AWAY from the base: j6 2.97-3.25 at every spot (over the limit).
+So domino_4 at x 0.542 is not infeasible: place and stand dominoes with the hand leaning ~0.3 rad toward
+the base (not away from it, not 0.5+), and seed the IK from that tilt. Do not cap the tool pose to save j6.
