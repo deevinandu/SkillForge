@@ -107,7 +107,7 @@ def wall_deficits(o, extra=0.0):
 
 class Scratch:
     name = "scratch"
-    version = "0.1.1"
+    version = "0.1.8"
     # the lab fingers stop 17 mm apart: a domino's 16.2 mm thickness cannot be pinched. A domino on
     # its narrow side only offers thickness (impossible) or length from above, so it is pinched across
     # its length, rolled about the finger axis and dropped onto its broad face, then stood up from there
