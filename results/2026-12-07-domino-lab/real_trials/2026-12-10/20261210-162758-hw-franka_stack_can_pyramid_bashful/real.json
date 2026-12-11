@@ -1,0 +1,381 @@
+{
+  "mode": "hardware",
+  "task_id": "franka_stack_can_pyramid_bashful",
+  "skill": "place_in_order",
+  "skill_version": "0.2.5",
+  "limits": {
+    "ee_speed": 0.1,
+    "ee_ang_speed": 0.5,
+    "joint_speed": 0.4,
+    "force": 20.0,
+    "watchdog_periods": 2.0,
+    "joint_accel": 1.5
+  },
+  "workspace": {
+    "lo": [
+      0.205,
+      -0.275,
+      0.005
+    ],
+    "hi": [
+      0.735,
+      0.188,
+      0.6
+    ]
+  },
+  "aborted_seeds": [],
+  "auto_vs_label": {
+    "n": 1,
+    "agree": 1,
+    "auto_only": 0,
+    "label_only": 0,
+    "rate": 1.0,
+    "ci95": [
+      0.20654329147389294,
+      1.0
+    ]
+  },
+  "trials": [
+    {
+      "seed": 0,
+      "label_success": false,
+      "label_source": "operator",
+      "label_failure": "collision",
+      "note": "Operator: stopped after 3 cans, thought it hit the force limit. Relabelled collision from the arrays, bridge log and video (2026-12-10): the bottom row was built: cyl_1, cyl_2, cyl_3 picked from the front start row and set at (0.440, 0.08), (0.498, 0.08), (0.558, 0.08), within 2 mm of their spots (camera records). Motion was smooth under lab_limits (max joint lag 0.08 rad, no swinging); gripper calibrated (80 mm open). The 4th pick, cyl_4 (back row, x 0.327 y -0.162, the can nearest the base, where 0.2.5 pitches the hand most toward the base), came down to z 0.061 (the same grasp height as the three good picks) and the measured end-effector force went -9 -> -16 -> -23 N straight down in 0.2 s: the fingers landed on the can (rim/top), not around it; RealEnv's 20 N force stop ended the trial at step 1244 (62 s). The twin's 0.2.5 failures include the same kind (hand-can contact on a near-base grasp). Operator: the cans that were placed were grasped precariously (held near the edge, not securely).",
+      "auto_success": false,
+      "vlm_success": null,
+      "n_steps": 1244,
+      "stopped": "force",
+      "safety_events": [
+        [
+          1,
+          "safety:watchdog"
+        ],
+        [
+          1,
+          "safety:joint_speed"
+        ],
+        [
+          1,
+          "safety:joint_accel"
+        ],
+        [
+          35,
+          "safety:joint_speed"
+        ],
+        [
+          165,
+          "safety:joint_speed"
+        ],
+        [
+          178,
+          "safety:joint_accel"
+        ],
+        [
+          196,
+          "safety:joint_accel"
+        ],
+        [
+          220,
+          "safety:joint_accel"
+        ],
+        [
+          227,
+          "safety:joint_accel"
+        ],
+        [
+          237,
+          "safety:joint_accel"
+        ],
+        [
+          269,
+          "safety:joint_accel"
+        ],
+        [
+          282,
+          "safety:joint_accel"
+        ],
+        [
+          305,
+          "safety:joint_accel"
+        ],
+        [
+          313,
+          "safety:joint_accel"
+        ],
+        [
+          380,
+          "safety:joint_accel"
+        ],
+        [
+          387,
+          "safety:joint_accel"
+        ],
+        [
+          411,
+          "safety:joint_accel"
+        ],
+        [
+          441,
+          "safety:joint_accel"
+        ],
+        [
+          448,
+          "safety:joint_speed"
+        ],
+        [
+          448,
+          "safety:joint_accel"
+        ],
+        [
+          465,
+          "safety:joint_accel"
+        ],
+        [
+          501,
+          "safety:joint_accel"
+        ],
+        [
+          518,
+          "safety:joint_accel"
+        ],
+        [
+          542,
+          "safety:joint_accel"
+        ],
+        [
+          548,
+          "safety:joint_accel"
+        ],
+        [
+          558,
+          "safety:joint_accel"
+        ],
+        [
+          600,
+          "safety:joint_accel"
+        ],
+        [
+          625,
+          "safety:joint_accel"
+        ],
+        [
+          633,
+          "safety:joint_accel"
+        ],
+        [
+          700,
+          "safety:joint_accel"
+        ],
+        [
+          707,
+          "safety:joint_accel"
+        ],
+        [
+          728,
+          "safety:joint_accel"
+        ],
+        [
+          749,
+          "safety:joint_speed"
+        ],
+        [
+          762,
+          "safety:joint_accel"
+        ],
+        [
+          768,
+          "safety:joint_accel"
+        ],
+        [
+          769,
+          "safety:joint_speed"
+        ],
+        [
+          779,
+          "safety:joint_accel"
+        ],
+        [
+          845,
+          "safety:joint_accel"
+        ],
+        [
+          869,
+          "safety:joint_accel"
+        ],
+        [
+          876,
+          "safety:joint_accel"
+        ],
+        [
+          886,
+          "safety:joint_accel"
+        ],
+        [
+          930,
+          "safety:joint_accel"
+        ],
+        [
+          955,
+          "safety:joint_accel"
+        ],
+        [
+          963,
+          "safety:joint_accel"
+        ],
+        [
+          1030,
+          "safety:joint_accel"
+        ],
+        [
+          1037,
+          "safety:joint_accel"
+        ],
+        [
+          1061,
+          "safety:joint_accel"
+        ],
+        [
+          1094,
+          "safety:joint_accel"
+        ],
+        [
+          1100,
+          "safety:joint_accel"
+        ],
+        [
+          1101,
+          "safety:joint_speed"
+        ],
+        [
+          1107,
+          "safety:joint_accel"
+        ],
+        [
+          1223,
+          "safety:joint_accel"
+        ],
+        [
+          1244,
+          "safety:force"
+        ]
+      ],
+      "targets": {
+        "cyl_1": {
+          "pos": [
+            0.3843854155015652,
+            -0.059166376554804,
+            0.0419
+          ],
+          "quat": [
+            0.9993800853948183,
+            0.0,
+            0.0,
+            0.035205751181386115
+          ],
+          "yaw_offset": 0.07042605567779033
+        },
+        "cyl_2": {
+          "pos": [
+            0.5060355983833918,
+            -0.06950209571914859,
+            0.0419
+          ],
+          "quat": [
+            0.999581647049864,
+            0.0,
+            0.0,
+            0.028922843585672584
+          ],
+          "yaw_offset": 0.05785375515942821
+        },
+        "cyl_3": {
+          "pos": [
+            0.6110873564316651,
+            -0.055611548380182625,
+            0.0419
+          ],
+          "quat": [
+            0.9996554585775327,
+            0.0,
+            0.0,
+            -0.026248126335851177
+          ],
+          "yaw_offset": -0.052502282547250534
+        },
+        "cyl_4": {
+          "pos": [
+            0.32693993177538716,
+            -0.15920772373575195,
+            0.0419
+          ],
+          "quat": [
+            0.9998686123775009,
+            0.0,
+            0.0,
+            -0.016209811297201223
+          ],
+          "yaw_offset": -0.032421042514738374
+        },
+        "cyl_5": {
+          "pos": [
+            0.4385226416588765,
+            -0.16901326894430574,
+            0.0419
+          ],
+          "quat": [
+            0.9995376815599522,
+            0.0,
+            0.0,
+            -0.03040432768136416
+          ],
+          "yaw_offset": -0.0608180280835868
+        },
+        "cyl_6": {
+          "pos": [
+            0.5632604364524447,
+            -0.15718737761054935,
+            0.0419
+          ],
+          "quat": [
+            0.9999563936213535,
+            0.0,
+            0.0,
+            0.009338675268837247
+          ],
+          "yaw_offset": 0.018677622026283175
+        }
+      },
+      "measured": {
+        "cyl_1.placed_dx": 0.01110879060699066,
+        "cyl_1.placed_dy": 0.002188111635604374,
+        "cyl_1.place_error": 0.006858455443189145,
+        "cyl_1.placed_dyaw": 0.0,
+        "cyl_2.placed_dx": -0.010822545805552863,
+        "cyl_2.placed_dy": 0.0072392815366303445,
+        "cyl_2.place_error": 0.023758592927940043,
+        "cyl_2.placed_dyaw": 0.0,
+        "cyl_3.placed_dx": -0.01429219207884258,
+        "cyl_3.placed_dy": 0.002099060450219639,
+        "cyl_3.place_error": 0.005846439438182673,
+        "cyl_3.placed_dyaw": 0.0,
+        "cyl_4.placed_dx": 0.00735025709475029,
+        "cyl_4.placed_dy": -0.0015877023389631595,
+        "cyl_4.place_error": 0.002415091099617907,
+        "cyl_4.placed_dyaw": 0.0,
+        "cyl_5.placed_dx": 0.004498899048603622,
+        "cyl_5.placed_dy": -0.008868787644351062,
+        "cyl_5.place_error": 0.005978003616116726,
+        "cyl_5.placed_dyaw": 0.0,
+        "cyl_6.placed_dx": 0.005849062968689478,
+        "cyl_6.placed_dy": 0.0031440733763239415,
+        "cyl_6.place_error": 0.0026097599501304723,
+        "cyl_6.placed_dyaw": 0.0
+      },
+      "arrays": "arrays/episode_0.npz",
+      "video": "video/episode_0.gif",
+      "critic": []
+    }
+  ],
+  "created_at": "2026-12-10T21:30:27+00:00"
+}

@@ -1,0 +1,285 @@
+{
+  "mode": "hardware",
+  "task_id": "franka_rebuild_fallen_dominoes_lab",
+  "skill": "scratch",
+  "skill_version": "0.1.4",
+  "limits": {
+    "ee_speed": 0.05,
+    "ee_ang_speed": 0.5,
+    "joint_speed": 0.4,
+    "force": 20.0,
+    "watchdog_periods": 2.0,
+    "joint_accel": 1.5
+  },
+  "workspace": {
+    "lo": [
+      0.22999999999999995,
+      -0.28300000000000003,
+      0.005
+    ],
+    "hi": [
+      0.7128,
+      0.31000000000000005,
+      0.6
+    ]
+  },
+  "aborted_seeds": [],
+  "auto_vs_label": {
+    "n": 1,
+    "agree": 1,
+    "auto_only": 0,
+    "label_only": 0,
+    "rate": 1.0,
+    "ci95": [
+      0.20654329147389294,
+      1.0
+    ]
+  },
+  "trials": [
+    {
+      "seed": 20,
+      "label_success": false,
+      "label_source": "operator",
+      "label_failure": "grasp_slip",
+      "note": "Operator label grasp_slip (operator saw the domino slip and the run stop after the first grasp). From the arrays: the hand came down on domino_4 (x 0.354 y 0.116, on its narrow side) to z 0.017 and the fingers closed to a READ width of 1.4 mm, i.e. nothing held at the end of the close. The gripper's width reading was miscalibrated all day 2026-12-10: fully open read 49.5 mm while the fingers were physically at 80 mm (0.080 on every trial up to 2026-12-09), so every width this trial (and can trial 1) is scaled by ~0.62; the skill's and the estimator's hold checks saw the wrong numbers. Motion under lab_limits was clean (max joint lag 0.11 rad while moving, no swinging). After the slip it re-planned with j6 at its 2.80 cap; at ~31 s franka-interface ended the skill (robot_mode 1) with j5/j7 0.47/0.36 rad from their commands.",
+      "auto_success": false,
+      "vlm_success": null,
+      "n_steps": 693,
+      "stopped": "exception:BridgeError",
+      "safety_events": [
+        [
+          1,
+          "safety:watchdog"
+        ],
+        [
+          3,
+          "safety:watchdog"
+        ],
+        [
+          3,
+          "safety:joint_speed"
+        ],
+        [
+          3,
+          "safety:joint_accel"
+        ],
+        [
+          6,
+          "safety:ee_speed"
+        ],
+        [
+          163,
+          "safety:joint_accel"
+        ],
+        [
+          164,
+          "safety:ee_speed"
+        ],
+        [
+          168,
+          "safety:ee_speed"
+        ],
+        [
+          170,
+          "safety:ee_speed"
+        ],
+        [
+          174,
+          "safety:ee_speed"
+        ],
+        [
+          177,
+          "safety:joint_speed"
+        ],
+        [
+          180,
+          "safety:ee_speed"
+        ],
+        [
+          190,
+          "safety:ee_speed"
+        ],
+        [
+          196,
+          "safety:ee_speed"
+        ],
+        [
+          218,
+          "safety:ee_speed"
+        ],
+        [
+          221,
+          "safety:ee_speed"
+        ],
+        [
+          226,
+          "safety:ee_speed"
+        ],
+        [
+          230,
+          "safety:ee_speed"
+        ],
+        [
+          238,
+          "safety:ee_speed"
+        ],
+        [
+          242,
+          "safety:ee_speed"
+        ],
+        [
+          249,
+          "safety:ee_speed"
+        ],
+        [
+          257,
+          "safety:joint_speed"
+        ],
+        [
+          257,
+          "safety:joint_accel"
+        ],
+        [
+          297,
+          "safety:joint_speed"
+        ],
+        [
+          297,
+          "safety:joint_accel"
+        ],
+        [
+          298,
+          "safety:ee_speed"
+        ],
+        [
+          416,
+          "safety:joint_speed"
+        ],
+        [
+          416,
+          "safety:joint_accel"
+        ],
+        [
+          418,
+          "safety:ee_speed"
+        ],
+        [
+          443,
+          "safety:watchdog"
+        ],
+        [
+          443,
+          "safety:joint_speed"
+        ],
+        [
+          444,
+          "safety:ee_speed"
+        ],
+        [
+          593,
+          "safety:joint_speed"
+        ],
+        [
+          594,
+          "safety:ee_speed"
+        ],
+        [
+          631,
+          "safety:joint_accel"
+        ],
+        [
+          688,
+          "safety:joint_speed"
+        ],
+        [
+          688,
+          "safety:joint_accel"
+        ],
+        [
+          693,
+          "safety:exception:BridgeError"
+        ]
+      ],
+      "targets": {
+        "domino_1": {
+          "pos": [
+            0.43878320666688375,
+            0.14675207956875835,
+            0.0081
+          ],
+          "quat": [
+            0.68900991685231,
+            0.15895072972205254,
+            -0.68900991685231,
+            0.15895072972205254
+          ],
+          "yaw_offset": 0.453455600387751
+        },
+        "domino_2": {
+          "pos": [
+            0.39727604718932635,
+            -0.1047813901862386,
+            0.0128
+          ],
+          "quat": [
+            0.4938406693367263,
+            0.4938406693367263,
+            -0.5060843737056641,
+            -0.5060843737056641
+          ],
+          "yaw_offset": -1.5952843473850034
+        },
+        "domino_3": {
+          "pos": [
+            0.4815990421526747,
+            -0.10522884581542319,
+            0.0128
+          ],
+          "quat": [
+            0.45494983810048945,
+            0.45494983810048945,
+            0.5413138136167768,
+            0.5413138136167768
+          ],
+          "yaw_offset": 1.7437397237820682
+        },
+        "domino_4": {
+          "pos": [
+            0.3530411852719448,
+            0.13257886325114385,
+            0.0128
+          ],
+          "quat": [
+            0.44135247675136285,
+            0.44135247675136285,
+            0.552456325210815,
+            0.552456325210815
+          ],
+          "yaw_offset": 1.7934637396782693
+        }
+      },
+      "measured": {
+        "domino_1.placed_dx": 0.08141324703289154,
+        "domino_1.placed_dy": 0.29422821857960907,
+        "domino_1.place_error": 0.03263002675402424,
+        "domino_1.placed_dyaw": -1.5707963267948966,
+        "domino_2.placed_dx": -0.07460842251226413,
+        "domino_2.placed_dy": 0.0851685747332103,
+        "domino_2.place_error": 0.01549975554601702,
+        "domino_2.placed_dyaw": -1.6580627893946132,
+        "domino_3.placed_dx": 0.11671965606713425,
+        "domino_3.placed_dy": -0.28174854764955803,
+        "domino_3.place_error": 0.005993403364958031,
+        "domino_3.placed_dyaw": -1.4835298641951804,
+        "domino_4.placed_dx": -0.10534732374900935,
+        "domino_4.placed_dy": -0.06388155287748724,
+        "domino_4.place_error": 0.016539111291216498,
+        "domino_4.placed_dyaw": -1.4049900478554356
+      },
+      "arrays": "arrays/episode_20.npz",
+      "video": "video/episode_20.gif",
+      "critic": []
+    }
+  ],
+  "created_at": "2026-12-10T21:21:00+00:00"
+}

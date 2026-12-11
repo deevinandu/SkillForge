@@ -1,0 +1,31 @@
+== 1. control PC
+franka-interface is ready
+== 2. skill
+skill results/2026-12-09-cans-bashful/place_in_order_0.2.4.py:PlaceInOrder (version 0.2.4)
+version 0.2.4 is already registered for franka_stack_can_pyramid_bashful
+== 3. approval
+Approve franka_stack_can_pyramid_bashful@0.2.4 for the real arm as 'malavikm'? [y/N] approved franka_stack_can_pyramid_bashful@0.2.4 for hardware by malavikm (code b02ca0c3aa0b)
+== 4. dry run (sim, the arm's safety layer), seeds 0-2
+seed 0: success in 2189 steps, safety: ['safety:joint_speed']
+seed 1: success in 2207 steps, safety: ['safety:joint_speed']
+seed 2: success in 2138 steps, safety: ['safety:joint_speed']
+place_in_order@0.2.4 on franka_stack_can_pyramid_bashful: 3/3 = 100% (95% CI 44%-100%); failures: none
+wrote /home/student/Echo_Project/SkillForge/runs/real/20261210-153524-dry-franka_stack_can_pyramid_bashful
+== 5. real trial, seed 0, speed 0.1 m/s
+REAL ARM. Arm blue, table clear except the task's objects, someone at the e-stop? [y/N] Homing the arm (frankapy reset_arm.py) ...
+WARNING:root:autolab_core not installed as catkin package, RigidTransform ros methods will be unavailable
+Starting robot
+Reset with joints
+Opening Grippers
+arm at frankapy home (max joint error 0.0006 rad)
+place_in_order_0.2.4@0.2.4 approved for hardware by malavikm at 2026-12-10T20:35:24+00:00
+tool speed limit 0.1 m/s; a person must be at the e-stop. Placement picture: /home/student/Echo_Project/SkillForge/runs/real/20261210-153614-hw-franka_stack_can_pyramid_bashful/placement.png
+free placement: put the objects anywhere in the start area; the sim predicts each layout (50 runs). Layouts and predictions: /home/student/Echo_Project/SkillForge/runs/real/20261210-153614-hw-franka_stack_can_pyramid_bashful/layouts/
+
+trial 0: put the 6 objects anywhere in the start area (x 0.30..0.62 m out from the base, y -0.30..-0.02 m), standing up, spread apart.
+Enter when placed (a = abort): not yet:
+  - the camera sees 0 of 6 objects: put all of them in view, standing up
+Enter when placed (a = abort): seed 0: skipped (operator aborted trial 0)
+place_in_order@0.2.4 on franka_stack_can_pyramid_bashful: 0/0 = 0% (95% CI 0%-100%); failures: none
+wrote /home/student/Echo_Project/SkillForge/runs/real/20261210-153614-hw-franka_stack_can_pyramid_bashful
+stopping bridge (160461)

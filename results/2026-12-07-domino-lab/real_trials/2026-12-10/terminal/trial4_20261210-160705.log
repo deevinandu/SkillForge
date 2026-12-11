@@ -1,0 +1,19 @@
+== 1. control PC
+franka-interface is ready
+== 2. skill
+skill results/2026-12-07-domino-lab/skills/lab_cell_0.1.4.py:Scratch (version 0.1.4)
+== registering on the lab-cell twin (50 seeds, a few minutes; bar 0.25)
+evaluating lab_cell_0.1.4@0.1.4 on franka_rebuild_fallen_dominoes_lab, seeds 0-49 (50 episodes, skillforge.real.lab_twin:make_env_bashful)...
+registered from results/2026-12-07-domino-lab/skills/lab_cell_0.1.4.py:Scratch on skillforge.real.lab_twin:make_env_bashful; sim 24/50, Wilson 95% [0.348, 0.615], bar 0.25
+accepted into /home/student/Echo_Project/SkillForge/runs/library/franka_rebuild_fallen_dominoes_lab/0.1.4. To approve it for hardware:
+  python -m skillforge.real approve tasks/franka_rebuild_fallen_dominoes_lab.json 0.1.4 --by "<your name>"
+== 3. approval
+Approve franka_rebuild_fallen_dominoes_lab@0.1.4 for the real arm as 'malavikm'? [y/N] approved franka_rebuild_fallen_dominoes_lab@0.1.4 for hardware by malavikm (code 7a6413eefc35)
+== 4. dry run (sim, the arm's safety layer), seeds 0-2
+seed 0: success in 3876 steps, safety: ['safety:ee_speed', 'safety:joint_accel', 'safety:joint_speed']
+seed 1: success in 4657 steps, safety: ['safety:ee_speed', 'safety:joint_accel', 'safety:joint_speed']
+seed 2: collision in 1103 steps, safety: ['safety:ee_speed', 'safety:force', 'safety:joint_accel', 'safety:joint_speed']
+scratch@0.1.4 on franka_rebuild_fallen_dominoes_lab: 2/3 = 67% (95% CI 21%-94%); failures: collision=1
+wrote /home/student/Echo_Project/SkillForge/runs/real/20261210-161354-dry-franka_rebuild_fallen_dominoes_lab
+== 5. real trial, seed 20, speed 0.05 m/s
+REAL ARM. Arm blue, table clear except the task's objects, someone at the e-stop? [y/N] a bridge is already running: stop it first

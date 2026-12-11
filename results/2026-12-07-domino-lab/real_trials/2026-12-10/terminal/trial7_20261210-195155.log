@@ -1,0 +1,30 @@
+== 1. control PC
+franka-interface is ready
+== 2. skill
+skill results/2026-12-07-domino-lab/skills/lab_cell_0.1.5.py:Scratch (version 0.1.5)
+version 0.1.5 is already registered for franka_rebuild_fallen_dominoes_lab
+== 3. approval
+Approve franka_rebuild_fallen_dominoes_lab@0.1.5 for the real arm as 'malavikm'? [y/N] approved franka_rebuild_fallen_dominoes_lab@0.1.5 for hardware by malavikm (code c46a7a6d9be2)
+== 4. dry run (sim, the arm's safety layer), seeds 0-2
+seed 0: ik_failure in 2153 steps, safety: ['safety:ee_speed', 'safety:joint_accel', 'safety:joint_speed', 'safety:self_motion']
+seed 1: ik_failure in 2158 steps, safety: ['safety:ee_speed', 'safety:joint_accel', 'safety:joint_speed', 'safety:self_motion']
+seed 2: ik_failure in 883 steps, safety: ['safety:ee_speed', 'safety:joint_accel', 'safety:joint_speed', 'safety:self_motion']
+scratch@0.1.5 on franka_rebuild_fallen_dominoes_lab: 0/3 = 0% (95% CI 0%-56%); failures: ik_failure=3
+wrote /home/student/Echo_Project/SkillForge/runs/real/20261210-195200-dry-franka_rebuild_fallen_dominoes_lab
+== 5. real trial, seed 20, speed 0.05 m/s
+REAL ARM. Arm blue, table clear except the task's objects, someone at the e-stop? [y/N] Homing the arm (frankapy reset_arm.py) ...
+WARNING:root:autolab_core not installed as catkin package, RigidTransform ros methods will be unavailable
+Starting robot
+Reset with joints
+Opening Grippers
+arm at frankapy home (max joint error 0.0003 rad)
+Homing the gripper (franka_gripper homing) ...
+gripper open 81.3 mm
+lab_cell_0.1.5@0.1.5 approved for hardware by malavikm at 2026-12-11T00:52:00+00:00
+tool speed limit 0.05 m/s; a person must be at the e-stop. Placement picture: /home/student/Echo_Project/SkillForge/runs/real/20261210-195445-hw-franka_rebuild_fallen_dominoes_lab/placement.png
+seed 20: place 'domino_1' at x=0.439 y=0.147 m, LYING FLAT (big face down), long side pointing +26 deg (0 = straight away from the robot, +90 = to the robot's left)
+Enter when placed, f to accept as is, a to abort: seed 20: place 'domino_2' at x=0.397 y=-0.105 m, LYING ON ITS NARROW SIDE, long side pointing -1 deg (0 = straight away from the robot, +90 = to the robot's left)
+Enter when placed, f to accept as is, a to abort: seed 20: place 'domino_3' at x=0.482 y=-0.105 m, LYING ON ITS NARROW SIDE, long side pointing +10 deg (0 = straight away from the robot, +90 = to the robot's left)
+Enter when placed, f to accept as is, a to abort: seed 20: place 'domino_4' at x=0.353 y=0.133 m, LYING ON ITS NARROW SIDE, long side pointing +13 deg (0 = straight away from the robot, +90 = to the robot's left)
+Enter when placed, f to accept as is, a to abort: 16 mm off: move it -9 mm in x, +13 mm in y
+Enter when placed, f to accept as is, a to abort: 

@@ -1,0 +1,32 @@
+== 1. control PC
+franka-interface is ready
+== 2. skill
+skill results/2026-12-09-cans-bashful/place_in_order_0.2.6.py:PlaceInOrder (version 0.2.6)
+version 0.2.6 is already registered for franka_stack_can_pyramid_bashful
+== 3. approval
+Approve franka_stack_can_pyramid_bashful@0.2.6 for the real arm as 'malavikm'? [y/N] approved franka_stack_can_pyramid_bashful@0.2.6 for hardware by malavikm (code c92f7ae3e363)
+== 4. dry run (sim, the arm's safety layer), seeds 0-2
+seed 0: success in 1973 steps, safety: ['safety:joint_accel', 'safety:joint_speed']
+seed 1: success in 2013 steps, safety: ['safety:joint_accel', 'safety:joint_speed']
+seed 2: object_dropped in 178 steps, safety: ['safety:force', 'safety:joint_accel', 'safety:joint_speed']
+place_in_order@0.2.6 on franka_stack_can_pyramid_bashful: 2/3 = 67% (95% CI 21%-94%); failures: object_dropped=1
+wrote /home/student/Echo_Project/SkillForge/runs/real/20261210-192314-dry-franka_stack_can_pyramid_bashful
+== 5. real trial, seed 0, speed 0.1 m/s
+REAL ARM. Arm blue, table clear except the task's objects, someone at the e-stop? [y/N] Homing the gripper (franka_gripper homing) ...
+Homing the arm (frankapy reset_arm.py) ...
+WARNING:root:autolab_core not installed as catkin package, RigidTransform ros methods will be unavailable
+Starting robot
+Reset with joints
+Opening Grippers
+arm at frankapy home (max joint error 0.0026 rad)
+gripper open 80.1 mm
+place_in_order_0.2.6@0.2.6 approved for hardware by malavikm at 2026-12-11T00:23:14+00:00
+tool speed limit 0.1 m/s; a person must be at the e-stop. Placement picture: /home/student/Echo_Project/SkillForge/runs/real/20261210-192432-hw-franka_stack_can_pyramid_bashful/placement.png
+free placement: put the objects anywhere in the start area; the sim predicts each layout (50 runs). Layouts and predictions: /home/student/Echo_Project/SkillForge/runs/real/20261210-192432-hw-franka_stack_can_pyramid_bashful/layouts/
+
+trial 0: put the 6 objects anywhere in the start area (x 0.30..0.62 m out from the base, y -0.30..-0.02 m), standing up, spread apart.
+Enter when placed (a = abort): layout ok; running the sim on it...
+sim predicts 50/50 for this layout (95% CI 93%-100%)
+Enter = run the trial, r = re-measure, a = abort: estimator says: no success
+did it succeed? [y/n] failure tags: timeout, grasp_miss, grasp_slip, collision, object_dropped, wrong_placement, ik_failure, exception, terminated, sim_artifact, unrecovered_disturbance, other
+failure tag: note (optional): 

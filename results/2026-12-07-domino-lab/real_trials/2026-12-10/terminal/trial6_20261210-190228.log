@@ -1,0 +1,7 @@
+== 1. control PC
+franka-interface is ready
+== 2. skill
+skill results/2026-12-07-domino-lab/skills/lab_cell_0.1.5.py:Scratch (version 0.1.5)
+version 0.1.5 is already registered for franka_rebuild_fallen_dominoes_lab
+== 3. approval
+Approve franka_rebuild_fallen_dominoes_lab@0.1.5 for the real arm as 'malavikm'? [y/N] not approved; stopping

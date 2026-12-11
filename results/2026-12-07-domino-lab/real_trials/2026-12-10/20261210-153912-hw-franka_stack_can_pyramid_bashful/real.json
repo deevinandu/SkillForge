@@ -1,0 +1,180 @@
+{
+  "mode": "hardware",
+  "task_id": "franka_stack_can_pyramid_bashful",
+  "skill": "place_in_order",
+  "skill_version": "0.2.4",
+  "limits": {
+    "ee_speed": 0.1,
+    "ee_ang_speed": 1.0,
+    "joint_speed": 1.0,
+    "force": 20.0,
+    "watchdog_periods": 2.0
+  },
+  "workspace": {
+    "lo": [
+      0.205,
+      -0.275,
+      0.005
+    ],
+    "hi": [
+      0.735,
+      0.188,
+      0.6
+    ]
+  },
+  "aborted_seeds": [],
+  "auto_vs_label": {
+    "n": 1,
+    "agree": 1,
+    "auto_only": 0,
+    "label_only": 0,
+    "rate": 1.0,
+    "ci95": [
+      0.20654329147389294,
+      1.0
+    ]
+  },
+  "trials": [
+    {
+      "seed": 0,
+      "label_success": false,
+      "label_source": "operator",
+      "label_failure": "collision",
+      "note": "Operator: it jerked and slammed into the table at a can. Analysis (2026-12-10): the bridge published smooth targets at ~240 Hz, but the measured joints 2 and 4 oscillated around them by up to 0.1-0.3 rad at ~2 Hz from the first second on. The start was fast: the ee-mode reference turned the hand to 0.2.4's tilted grasp at the joint-speed cap (1 rad/s; commanded steps of 0.05 rad every 0.05 s), and this arm's joint-impedance tracking did not damp it. From 4 s the command was stationary but the arm kept swinging (ee x 0.25-0.46 m): the settle correction (integrator, gain 2/s, +-0.08 rad) pumped it. At 7.3 s the hand reached z 0.036 at x 0.32 (table/can C1-C4 area); franka-interface ended the skill (BridgeError) at step 161 with joint 2 0.33 rad from its command. Not modelled by the lab twin (it tracks commands exactly).",
+      "auto_success": false,
+      "vlm_success": null,
+      "n_steps": 161,
+      "stopped": "exception:BridgeError",
+      "safety_events": [
+        [
+          1,
+          "safety:watchdog"
+        ],
+        [
+          1,
+          "safety:joint_speed"
+        ],
+        [
+          161,
+          "safety:exception:BridgeError"
+        ]
+      ],
+      "targets": {
+        "cyl_1": {
+          "pos": [
+            0.3843854155015652,
+            -0.059166376554804,
+            0.0419
+          ],
+          "quat": [
+            0.9993800853948183,
+            0.0,
+            0.0,
+            0.035205751181386115
+          ],
+          "yaw_offset": 0.07042605567779033
+        },
+        "cyl_2": {
+          "pos": [
+            0.5060355983833918,
+            -0.06950209571914859,
+            0.0419
+          ],
+          "quat": [
+            0.999581647049864,
+            0.0,
+            0.0,
+            0.028922843585672584
+          ],
+          "yaw_offset": 0.05785375515942821
+        },
+        "cyl_3": {
+          "pos": [
+            0.6110873564316651,
+            -0.055611548380182625,
+            0.0419
+          ],
+          "quat": [
+            0.9996554585775327,
+            0.0,
+            0.0,
+            -0.026248126335851177
+          ],
+          "yaw_offset": -0.052502282547250534
+        },
+        "cyl_4": {
+          "pos": [
+            0.32693993177538716,
+            -0.15920772373575195,
+            0.0419
+          ],
+          "quat": [
+            0.9998686123775009,
+            0.0,
+            0.0,
+            -0.016209811297201223
+          ],
+          "yaw_offset": -0.032421042514738374
+        },
+        "cyl_5": {
+          "pos": [
+            0.4385226416588765,
+            -0.16901326894430574,
+            0.0419
+          ],
+          "quat": [
+            0.9995376815599522,
+            0.0,
+            0.0,
+            -0.03040432768136416
+          ],
+          "yaw_offset": -0.0608180280835868
+        },
+        "cyl_6": {
+          "pos": [
+            0.5632604364524447,
+            -0.15718737761054935,
+            0.0419
+          ],
+          "quat": [
+            0.9999563936213535,
+            0.0,
+            0.0,
+            0.009338675268837247
+          ],
+          "yaw_offset": 0.018677622026283175
+        }
+      },
+      "measured": {
+        "cyl_1.placed_dx": 0.010515384217557766,
+        "cyl_1.placed_dy": 0.001341583695904043,
+        "cyl_1.place_error": 0.006150978790025792,
+        "cyl_1.placed_dyaw": 0.0,
+        "cyl_2.placed_dx": -0.010493572826223596,
+        "cyl_2.placed_dy": 0.006906844621952173,
+        "cyl_2.place_error": 0.023290917199513293,
+        "cyl_2.placed_dyaw": 0.0,
+        "cyl_3.placed_dx": -0.016076069734849874,
+        "cyl_3.placed_dy": 0.0034155953784103937,
+        "cyl_3.place_error": 0.007229185549531583,
+        "cyl_3.placed_dyaw": 0.0,
+        "cyl_4.placed_dx": -0.004159570419844105,
+        "cyl_4.placed_dy": -0.0008829643785021324,
+        "cyl_4.place_error": 0.011225211810610328,
+        "cyl_4.placed_dyaw": 0.0,
+        "cyl_5.placed_dx": -0.001621865611752149,
+        "cyl_5.placed_dy": -0.009629077004309677,
+        "cyl_5.place_error": 0.0006325361001795544,
+        "cyl_5.placed_dyaw": 0.0,
+        "cyl_6.placed_dx": 0.005597817420308959,
+        "cyl_6.placed_dy": 0.0008176481453110729,
+        "cyl_6.place_error": 0.0030729907295197765,
+        "cyl_6.placed_dyaw": 0.0
+      },
+      "arrays": "arrays/episode_0.npz",
+      "video": "video/episode_0.gif",
+      "critic": []
+    }
+  ],
+  "created_at": "2026-12-10T20:40:43+00:00"
+}

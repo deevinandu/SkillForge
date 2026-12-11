@@ -1,0 +1,11 @@
+== 1. control PC
+franka-interface is ready
+== 2. skill
+skill results/2026-12-09-cans-bashful/place_in_order_0.2.4.py:PlaceInOrder (version 0.2.4)
+== registering on the lab-cell twin (50 seeds, a few minutes; bar 0.25)
+evaluating place_in_order_0.2.4@0.2.4 on franka_stack_can_pyramid_bashful, seeds 0-49 (50 episodes, skillforge.real.lab_twin:make_env_bashful)...
+registered from results/2026-12-09-cans-bashful/place_in_order_0.2.4.py:PlaceInOrder on skillforge.real.lab_twin:make_env_bashful; sim 45/50, Wilson 95% [0.786, 0.957], bar 0.25
+accepted into /home/student/Echo_Project/SkillForge/runs/library/franka_stack_can_pyramid_bashful/0.2.4. To approve it for hardware:
+  python -m skillforge.real approve tasks/franka_stack_can_pyramid_bashful.json 0.2.4 --by "<your name>"
+== 3. approval
+Approve franka_stack_can_pyramid_bashful@0.2.4 for the real arm as 'malavikm'? [y/N] 

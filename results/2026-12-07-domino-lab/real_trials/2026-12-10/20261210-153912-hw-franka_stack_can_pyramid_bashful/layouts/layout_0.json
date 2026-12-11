@@ -1,0 +1,529 @@
+{
+  "seed": 0,
+  "positions": {
+    "cyl_1": [
+      0.3903,
+      -0.0589,
+      0.0427
+    ],
+    "cyl_2": [
+      0.4894,
+      -0.0533,
+      0.04
+    ],
+    "cyl_3": [
+      0.604,
+      -0.0569,
+      0.0431
+    ],
+    "cyl_4": [
+      0.3157,
+      -0.161,
+      0.0412
+    ],
+    "cyl_5": [
+      0.4386,
+      -0.1697,
+      0.0407
+    ],
+    "cyl_6": [
+      0.5655,
+      -0.1596,
+      0.0422
+    ]
+  },
+  "pinned_task": {
+    "id": "franka_stack_can_pyramid_bashful__layout",
+    "instruction": "Stand the six cans up into a pyramid: three in a row 8 mm apart, two on top straddling the gaps, one on top. Lab cell layout: rows run along x so the fixed camera (at x 0.55, y 0.40) sees them face on. New lab arm (iam-bashful): its table, shelves and foam fingertips. Cans start in two rows at y -0.06 and -0.16, clear of the right-hand shelf.",
+    "scene": {
+      "robot": {
+        "name": "franka_panda",
+        "source": "menagerie:franka_emika_panda",
+        "base_pose": {
+          "pos": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "ee_site": "tcp",
+        "gripper": "parallel",
+        "max_gripper_width": 0.08,
+        "fingertips": "foam"
+      },
+      "table": {
+        "width": 1.1,
+        "depth": 0.745,
+        "back": 0.0,
+        "shelves": false,
+        "shelf_height": 0.6,
+        "shelf_thickness": 0.02
+      },
+      "fixtures": [
+        {
+          "name": "shelf_1",
+          "center": [
+            0.205,
+            -0.365,
+            0.1425
+          ],
+          "half_extents": [
+            0.405,
+            0.08499999999999999,
+            0.0025
+          ],
+          "ledge": false,
+          "rgba": [
+            0.92,
+            0.92,
+            0.9,
+            1.0
+          ]
+        },
+        {
+          "name": "shelf_2",
+          "center": [
+            0.205,
+            -0.365,
+            0.3405
+          ],
+          "half_extents": [
+            0.405,
+            0.08499999999999999,
+            0.0025
+          ],
+          "ledge": false,
+          "rgba": [
+            0.92,
+            0.92,
+            0.9,
+            1.0
+          ]
+        },
+        {
+          "name": "shelf_3",
+          "center": [
+            0.205,
+            -0.365,
+            0.5395000000000001
+          ],
+          "half_extents": [
+            0.405,
+            0.08499999999999999,
+            0.0025
+          ],
+          "ledge": false,
+          "rgba": [
+            0.92,
+            0.92,
+            0.9,
+            1.0
+          ]
+        },
+        {
+          "name": "shelf_back",
+          "center": [
+            0.205,
+            -0.455,
+            0.31
+          ],
+          "half_extents": [
+            0.405,
+            0.005,
+            0.31
+          ],
+          "ledge": false,
+          "rgba": [
+            0.92,
+            0.92,
+            0.9,
+            1.0
+          ]
+        },
+        {
+          "name": "shelf_left",
+          "center": [
+            0.205,
+            0.38,
+            0.1225
+          ],
+          "half_extents": [
+            0.405,
+            0.07,
+            0.0025
+          ],
+          "ledge": false,
+          "rgba": [
+            0.92,
+            0.92,
+            0.9,
+            1.0
+          ]
+        },
+        {
+          "name": "frame_left",
+          "center": [
+            0.205,
+            0.455,
+            0.31
+          ],
+          "half_extents": [
+            0.405,
+            0.005,
+            0.31
+          ],
+          "ledge": false,
+          "rgba": [
+            0.92,
+            0.92,
+            0.9,
+            1.0
+          ]
+        }
+      ],
+      "objects": [
+        {
+          "name": "cyl_1",
+          "shape": "cylinder",
+          "size": [
+            0.0254,
+            0.0419,
+            0.0
+          ],
+          "mesh": null,
+          "handle": null,
+          "mass": 0.17,
+          "friction": 1.0,
+          "pose": {
+            "pos": [
+              0.3903,
+              -0.0589,
+              0.0419
+            ],
+            "quat": [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "fixed": false,
+          "color": "blue"
+        },
+        {
+          "name": "cyl_2",
+          "shape": "cylinder",
+          "size": [
+            0.0254,
+            0.0419,
+            0.0
+          ],
+          "mesh": null,
+          "handle": null,
+          "mass": 0.17,
+          "friction": 1.0,
+          "pose": {
+            "pos": [
+              0.4894,
+              -0.0533,
+              0.0419
+            ],
+            "quat": [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "fixed": false,
+          "color": "black"
+        },
+        {
+          "name": "cyl_3",
+          "shape": "cylinder",
+          "size": [
+            0.0254,
+            0.0419,
+            0.0
+          ],
+          "mesh": null,
+          "handle": null,
+          "mass": 0.17,
+          "friction": 1.0,
+          "pose": {
+            "pos": [
+              0.604,
+              -0.0569,
+              0.0419
+            ],
+            "quat": [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "fixed": false,
+          "color": "orange"
+        },
+        {
+          "name": "cyl_4",
+          "shape": "cylinder",
+          "size": [
+            0.0254,
+            0.0419,
+            0.0
+          ],
+          "mesh": null,
+          "handle": null,
+          "mass": 0.17,
+          "friction": 1.0,
+          "pose": {
+            "pos": [
+              0.3157,
+              -0.161,
+              0.0419
+            ],
+            "quat": [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "fixed": false,
+          "color": "white"
+        },
+        {
+          "name": "cyl_5",
+          "shape": "cylinder",
+          "size": [
+            0.0254,
+            0.0419,
+            0.0
+          ],
+          "mesh": null,
+          "handle": null,
+          "mass": 0.17,
+          "friction": 1.0,
+          "pose": {
+            "pos": [
+              0.4386,
+              -0.1697,
+              0.0419
+            ],
+            "quat": [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "fixed": false,
+          "color": "yellow"
+        },
+        {
+          "name": "cyl_6",
+          "shape": "cylinder",
+          "size": [
+            0.0254,
+            0.0419,
+            0.0
+          ],
+          "mesh": null,
+          "handle": null,
+          "mass": 0.17,
+          "friction": 1.0,
+          "pose": {
+            "pos": [
+              0.5655,
+              -0.1596,
+              0.0419
+            ],
+            "quat": [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "fixed": false,
+          "color": "red"
+        }
+      ],
+      "regions": [
+        {
+          "name": "spot_cyl_1",
+          "center": [
+            0.4412,
+            0.08,
+            0.0419
+          ],
+          "half_extents": [
+            0.008,
+            0.008,
+            0.006
+          ],
+          "visible": true
+        },
+        {
+          "name": "spot_cyl_2",
+          "center": [
+            0.5,
+            0.08,
+            0.0419
+          ],
+          "half_extents": [
+            0.008,
+            0.008,
+            0.006
+          ],
+          "visible": true
+        },
+        {
+          "name": "spot_cyl_3",
+          "center": [
+            0.5588,
+            0.08,
+            0.0419
+          ],
+          "half_extents": [
+            0.008,
+            0.008,
+            0.006
+          ],
+          "visible": true
+        },
+        {
+          "name": "spot_cyl_4",
+          "center": [
+            0.4706,
+            0.08,
+            0.1257
+          ],
+          "half_extents": [
+            0.008,
+            0.008,
+            0.006
+          ],
+          "visible": true
+        },
+        {
+          "name": "spot_cyl_5",
+          "center": [
+            0.5294,
+            0.08,
+            0.1257
+          ],
+          "half_extents": [
+            0.008,
+            0.008,
+            0.006
+          ],
+          "visible": true
+        },
+        {
+          "name": "spot_cyl_6",
+          "center": [
+            0.5,
+            0.08,
+            0.2095
+          ],
+          "half_extents": [
+            0.008,
+            0.008,
+            0.006
+          ],
+          "visible": true
+        }
+      ],
+      "randomization": {
+        "object_xy_jitter": {
+          "lo": 0.0,
+          "hi": 0.003
+        },
+        "object_yaw_jitter": {
+          "lo": 0.0,
+          "hi": 0.3
+        },
+        "friction_scale": {
+          "lo": 0.5,
+          "hi": 1.2
+        },
+        "mass_scale": {
+          "lo": 0.8,
+          "hi": 1.25
+        },
+        "actuator_gain_scale": {
+          "lo": 0.8,
+          "hi": 1.2
+        },
+        "obs_noise_std": {
+          "lo": 0.0,
+          "hi": 0.002
+        },
+        "action_latency_steps": {
+          "lo": 0.0,
+          "hi": 2.0
+        },
+        "shuffle_colors": false,
+        "knockdown": null
+      },
+      "obs_cameras": [],
+      "disturbances": [],
+      "scatter": null
+    },
+    "success": {
+      "kind": "all_of",
+      "conditions": [
+        {
+          "kind": "object_in_region",
+          "object": "cyl_1",
+          "region": "spot_cyl_1"
+        },
+        {
+          "kind": "object_in_region",
+          "object": "cyl_2",
+          "region": "spot_cyl_2"
+        },
+        {
+          "kind": "object_in_region",
+          "object": "cyl_3",
+          "region": "spot_cyl_3"
+        },
+        {
+          "kind": "object_in_region",
+          "object": "cyl_4",
+          "region": "spot_cyl_4"
+        },
+        {
+          "kind": "object_in_region",
+          "object": "cyl_5",
+          "region": "spot_cyl_5"
+        },
+        {
+          "kind": "object_in_region",
+          "object": "cyl_6",
+          "region": "spot_cyl_6"
+        }
+      ]
+    },
+    "max_steps": 2400,
+    "control_hz": 20.0
+  },
+  "prediction": {
+    "n_success": 50,
+    "n": 50,
+    "ci95": [
+      0.9286499658256813,
+      1.0
+    ],
+    "failures": {}
+  }
+}

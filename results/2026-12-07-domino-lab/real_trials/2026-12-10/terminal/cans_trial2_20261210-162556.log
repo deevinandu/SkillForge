@@ -1,0 +1,40 @@
+== 1. control PC
+franka-interface is ready
+== 2. skill
+skill results/2026-12-09-cans-bashful/place_in_order_0.2.5.py:PlaceInOrder (version 0.2.5)
+== registering on the lab-cell twin (50 seeds, a few minutes; bar 0.25)
+evaluating place_in_order_0.2.5@0.2.5 on franka_stack_can_pyramid_bashful, seeds 0-49 (50 episodes, skillforge.real.lab_twin:make_env_bashful)...
+registered from results/2026-12-09-cans-bashful/place_in_order_0.2.5.py:PlaceInOrder on skillforge.real.lab_twin:make_env_bashful; sim 45/50, Wilson 95% [0.786, 0.957], bar 0.25
+accepted into /home/student/Echo_Project/SkillForge/runs/library/franka_stack_can_pyramid_bashful/0.2.5. To approve it for hardware:
+  python -m skillforge.real approve tasks/franka_stack_can_pyramid_bashful.json 0.2.5 --by "<your name>"
+== 3. approval
+Approve franka_stack_can_pyramid_bashful@0.2.5 for the real arm as 'malavikm'? [y/N] approved franka_stack_can_pyramid_bashful@0.2.5 for hardware by malavikm (code e7ec383c637d)
+== 4. dry run (sim, the arm's safety layer), seeds 0-2
+seed 0: success in 1947 steps, safety: ['safety:joint_accel', 'safety:joint_speed']
+seed 1: success in 1986 steps, safety: ['safety:joint_accel', 'safety:joint_speed']
+seed 2: object_dropped in 178 steps, safety: ['safety:force', 'safety:joint_accel', 'safety:joint_speed']
+place_in_order@0.2.5 on franka_stack_can_pyramid_bashful: 2/3 = 67% (95% CI 21%-94%); failures: object_dropped=1
+wrote /home/student/Echo_Project/SkillForge/runs/real/20261210-162723-dry-franka_stack_can_pyramid_bashful
+== 5. real trial, seed 0, speed 0.1 m/s
+REAL ARM. Arm blue, table clear except the task's objects, someone at the e-stop? [y/N] Homing the arm (frankapy reset_arm.py) ...
+WARNING:root:autolab_core not installed as catkin package, RigidTransform ros methods will be unavailable
+Starting robot
+Reset with joints
+Opening Grippers
+arm at frankapy home (max joint error 0.0006 rad)
+place_in_order_0.2.5@0.2.5 approved for hardware by malavikm at 2026-12-10T21:27:23+00:00
+tool speed limit 0.1 m/s; a person must be at the e-stop. Placement picture: /home/student/Echo_Project/SkillForge/runs/real/20261210-162758-hw-franka_stack_can_pyramid_bashful/placement.png
+free placement: put the objects anywhere in the start area; the sim predicts each layout (50 runs). Layouts and predictions: /home/student/Echo_Project/SkillForge/runs/real/20261210-162758-hw-franka_stack_can_pyramid_bashful/layouts/
+
+trial 0: put the 6 objects anywhere in the start area (x 0.30..0.62 m out from the base, y -0.30..-0.02 m), standing up, spread apart.
+Enter when placed (a = abort): layout ok; running the sim on it...
+sim predicts 50/50 for this layout (95% CI 93%-100%)
+Enter = run the trial, r = re-measure, a = abort: estimator says: no success
+did it succeed? [y/n] failure tags: timeout, grasp_miss, grasp_slip, collision, object_dropped, wrong_placement, ik_failure, exception, terminated, sim_artifact, unrecovered_disturbance, other
+failure tag: note (optional): seed 0: terminated in 1244 steps, safety: ['safety:force', 'safety:joint_accel', 'safety:joint_speed', 'safety:watchdog']
+place_in_order@0.2.5 on franka_stack_can_pyramid_bashful: 0/1 = 0% (95% CI 0%-79%); failures: terminated=1
+wrote /home/student/Echo_Project/SkillForge/runs/real/20261210-162758-hw-franka_stack_can_pyramid_bashful
+pinning the failed trials in sim (20 seeds each); Ctrl-C skips this, `learn` redoes it...
+  trial 0 (terminated): sim 20/20, NOT reproduced in sim (sim-to-real gap)
+next: python -m skillforge.real learn franka_stack_can_pyramid_bashful /home/student/Echo_Project/SkillForge/runs/real/20261210-162758-hw-franka_stack_can_pyramid_bashful --improver claude-code   (or ./run.sh learn)
+stopping bridge (215045)

@@ -1,0 +1,249 @@
+{
+  "mode": "hardware",
+  "task_id": "franka_rebuild_fallen_dominoes_lab",
+  "skill": "scratch",
+  "skill_version": "0.1.6",
+  "limits": {
+    "ee_speed": 0.05,
+    "ee_ang_speed": 0.5,
+    "joint_speed": 0.4,
+    "force": 20.0,
+    "watchdog_periods": 2.0,
+    "joint_accel": 1.5
+  },
+  "workspace": {
+    "lo": [
+      0.22999999999999995,
+      -0.28300000000000003,
+      0.005
+    ],
+    "hi": [
+      0.7128,
+      0.31000000000000005,
+      0.6
+    ]
+  },
+  "aborted_seeds": [],
+  "auto_vs_label": {
+    "n": 1,
+    "agree": 1,
+    "auto_only": 0,
+    "label_only": 0,
+    "rate": 1.0,
+    "ci95": [
+      0.20654329147389294,
+      1.0
+    ]
+  },
+  "trials": [
+    {
+      "seed": 20,
+      "label_success": false,
+      "label_source": "operator",
+      "label_failure": "terminated",
+      "note": "",
+      "auto_success": false,
+      "vlm_success": null,
+      "n_steps": 319,
+      "stopped": "force",
+      "safety_events": [
+        [
+          1,
+          "safety:watchdog"
+        ],
+        [
+          3,
+          "safety:watchdog"
+        ],
+        [
+          3,
+          "safety:joint_speed"
+        ],
+        [
+          3,
+          "safety:joint_accel"
+        ],
+        [
+          7,
+          "safety:ee_speed"
+        ],
+        [
+          10,
+          "safety:joint_accel"
+        ],
+        [
+          11,
+          "safety:ee_speed"
+        ],
+        [
+          13,
+          "safety:ee_speed"
+        ],
+        [
+          15,
+          "safety:ee_speed"
+        ],
+        [
+          17,
+          "safety:ee_speed"
+        ],
+        [
+          19,
+          "safety:ee_speed"
+        ],
+        [
+          21,
+          "safety:ee_speed"
+        ],
+        [
+          23,
+          "safety:ee_speed"
+        ],
+        [
+          25,
+          "safety:ee_speed"
+        ],
+        [
+          27,
+          "safety:ee_speed"
+        ],
+        [
+          57,
+          "safety:watchdog"
+        ],
+        [
+          81,
+          "safety:watchdog"
+        ],
+        [
+          141,
+          "safety:watchdog"
+        ],
+        [
+          156,
+          "safety:ee_speed"
+        ],
+        [
+          161,
+          "safety:joint_accel"
+        ],
+        [
+          220,
+          "safety:joint_speed"
+        ],
+        [
+          223,
+          "safety:joint_speed"
+        ],
+        [
+          284,
+          "safety:joint_speed"
+        ],
+        [
+          288,
+          "safety:joint_speed"
+        ],
+        [
+          291,
+          "safety:joint_speed"
+        ],
+        [
+          297,
+          "safety:joint_speed"
+        ],
+        [
+          297,
+          "safety:joint_accel"
+        ],
+        [
+          298,
+          "safety:ee_speed"
+        ],
+        [
+          319,
+          "safety:force"
+        ]
+      ],
+      "targets": {
+        "domino_1": {
+          "pos": [
+            0.43878320666688375,
+            0.14675207956875835,
+            0.0081
+          ],
+          "quat": [
+            0.68900991685231,
+            0.15895072972205254,
+            -0.68900991685231,
+            0.15895072972205254
+          ],
+          "yaw_offset": 0.453455600387751
+        },
+        "domino_2": {
+          "pos": [
+            0.39727604718932635,
+            -0.1047813901862386,
+            0.0128
+          ],
+          "quat": [
+            0.4938406693367263,
+            0.4938406693367263,
+            -0.5060843737056641,
+            -0.5060843737056641
+          ],
+          "yaw_offset": -1.5952843473850034
+        },
+        "domino_3": {
+          "pos": [
+            0.4815990421526747,
+            -0.10522884581542319,
+            0.0128
+          ],
+          "quat": [
+            0.45494983810048945,
+            0.45494983810048945,
+            0.5413138136167768,
+            0.5413138136167768
+          ],
+          "yaw_offset": 1.7437397237820682
+        },
+        "domino_4": {
+          "pos": [
+            0.3530411852719448,
+            0.13257886325114385,
+            0.0128
+          ],
+          "quat": [
+            0.44135247675136285,
+            0.44135247675136285,
+            0.552456325210815,
+            0.552456325210815
+          ],
+          "yaw_offset": 1.7934637396782693
+        }
+      },
+      "measured": {
+        "domino_1.placed_dx": 0.11919278833204655,
+        "domino_1.placed_dy": 0.26302019567573504,
+        "domino_1.place_error": 0.07546315203400443,
+        "domino_1.placed_dyaw": 0.8532091916204791,
+        "domino_2.placed_dx": -0.044041054936490076,
+        "domino_2.placed_dy": 0.07268693305467816,
+        "domino_2.place_error": 0.018853648458313207,
+        "domino_2.placed_dyaw": 3.117104632999686,
+        "domino_3.placed_dx": 0.13712083110065276,
+        "domino_3.placed_dy": -0.28346984050033,
+        "domino_3.place_error": 0.015621140542357982,
+        "domino_3.placed_dyaw": 1.5533430342749535,
+        "domino_4.placed_dx": -0.1002237264254559,
+        "domino_4.placed_dy": -0.1031394995062386,
+        "domino_4.place_error": 0.056123946429372504,
+        "domino_4.placed_dyaw": -1.3481289139115236
+      },
+      "arrays": "arrays/episode_20.npz",
+      "video": "video/episode_20.gif",
+      "critic": []
+    }
+  ],
+  "created_at": "2026-12-11T01:04:52+00:00"
+}

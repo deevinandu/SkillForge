@@ -1,0 +1,8 @@
+== 1. control PC
+franka-interface is ready
+== 2. skill
+skill results/2026-12-09-cans-bashful/place_in_order.py:PlaceInOrder (version 0.2.3)
+== registering on the lab-cell twin (50 seeds, a few minutes; bar 0.25)
+evaluating place_in_order@0.2.3 on franka_stack_can_pyramid_bashful, seeds 0-49 (50 episodes, skillforge.real.lab_twin:make_env_bashful)...
+NOT accepted: the lower bound 0.000 is below 0.25. It is stored, but cannot be approved.
+registered from results/2026-12-09-cans-bashful/place_in_order.py:PlaceInOrder on skillforge.real.lab_twin:make_env_bashful; sim 0/50, Wilson 95% [0.000, 0.071], bar 0.25

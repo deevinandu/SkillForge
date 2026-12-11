@@ -1,0 +1,41 @@
+{
+  "mode": "hardware",
+  "task_id": "franka_stack_can_pyramid_bashful",
+  "skill": "place_in_order",
+  "skill_version": "0.2.4",
+  "limits": {
+    "ee_speed": 0.1,
+    "ee_ang_speed": 1.0,
+    "joint_speed": 1.0,
+    "force": 20.0,
+    "watchdog_periods": 2.0
+  },
+  "workspace": {
+    "lo": [
+      0.205,
+      -0.275,
+      0.005
+    ],
+    "hi": [
+      0.735,
+      0.188,
+      0.6
+    ]
+  },
+  "aborted_seeds": [
+    0
+  ],
+  "auto_vs_label": {
+    "n": 0,
+    "agree": 0,
+    "auto_only": 0,
+    "label_only": 0,
+    "rate": null,
+    "ci95": [
+      0.0,
+      1.0
+    ]
+  },
+  "trials": [],
+  "created_at": "2026-12-10T20:37:44+00:00"
+}
