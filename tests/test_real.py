@@ -947,3 +947,28 @@ def test_lab_limits_are_the_measured_ones():
 
     lim = lab_limits(0.1)
     assert (lim.ee_speed, lim.joint_speed, lim.joint_accel, lim.ee_ang_speed) == (0.1, 0.4, 1.5, 0.5)
+
+
+def test_self_motion_guard_stops_a_shoulder_swing_with_the_tool_still():
+    from skillforge.real.safety import SelfMotionGuard
+
+    still = lambda q: (np.array([0.4, 0.0, 0.2]), np.array([0.0, 1.0, 0.0, 0.0]))  # noqa: E731
+    g = SelfMotionGuard(window=10, min_travel=0.8, ratio=1.8)
+    q = np.zeros(7)
+    why = None
+    for _ in range(10):  # j1 and j3 turn 0.6 rad each in opposite directions, the tool stays put
+        q = q + np.array([-0.06, 0, 0.06, 0, 0, 0, 0])
+        why = why or g.check(q, still)
+    assert why is not None and "self-motion" in why
+
+
+def test_self_motion_guard_lets_a_normal_reach_through():
+    from skillforge.real.safety import SelfMotionGuard
+
+    g = SelfMotionGuard(window=10, min_travel=0.8, ratio=1.8)
+    reach = lambda q: (np.array([0.4 + 0.3 * q[0], 0.0, 0.2]), np.array([0.0, 1.0, 0.0, 0.0]))  # noqa: E731
+    q = np.zeros(7)
+    for _ in range(30):  # the same joint travel, but the tool sweeps ~0.3 m per rad
+        q = q + np.array([0.06, 0, 0.06, 0, 0, 0, 0])
+        assert g.check(q, reach) is None
+    assert g.check(np.zeros(3), reach) is None  # not an arm: ignored

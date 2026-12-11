@@ -36,7 +36,7 @@ from skillforge.perception.estimators import quat_yaw, wrap
 from skillforge.sim import is_success
 from skillforge.sim.success import RestandTracker, SetupTracker
 
-from .safety import Safety, SafetyLimits, Watchdog, Workspace, WristGuard
+from .safety import Safety, SafetyLimits, SelfMotionGuard, Watchdog, Workspace, WristGuard
 
 
 @dataclass
@@ -213,6 +213,7 @@ class _Arm:
         self.dt = 1.0 / task.control_hz
         self.watchdog = Watchdog(safety.limits.watchdog_periods * self.dt, clock)
         self.wrist = WristGuard()  # stops the arm before it sends a command into the wrist singularity
+        self.self_motion = SelfMotionGuard()  # stops the arm swinging its shoulder/elbow with the tool still
         self.stopped: str | None = None  # why the arm was stopped, or None
         self.sample: dict[str, float] = {}
         self.targets: dict[str, Placement] = {}
@@ -229,6 +230,7 @@ class _Arm:
         self.robot.home()
         self.safety.reset()
         self.wrist.reset()
+        self.self_motion.reset()
         self.stopped = None
         self.safety_log = []
         self.sample, self.targets = draw_placement(self.task, seed)
@@ -300,10 +302,12 @@ class _Arm:
                 self._bias *= self.settle_decay
             sent = self._q_cmd + self._bias
         self._q_prev = self._q_cmd.copy()
-        why = self.wrist.check(self._q_cmd)
+        why, kind = self.wrist.check(self._q_cmd), "wrist_singularity"
+        if why is None:
+            why, kind = self.self_motion.check(self._q_cmd, self.controller.fk), "self_motion"
         if why is not None:  # do not send it: stop and hold where the arm is
-            events += ["safety:wrist_singularity", f"ik_failure:wrist_singularity ({why})"]
-            self.stop("wrist_singularity")
+            events += [f"safety:{kind}", f"ik_failure:{kind} ({why})"]
+            self.stop(kind)
             state = self.robot.read_state()
             self._q_meas = np.asarray(state.q, dtype=float).copy()
             self.safety_log += [(self._k, e) for e in events if e.startswith("safety:")]

@@ -186,6 +186,49 @@ class WristGuard:
         return why
 
 
+class SelfMotionGuard:
+    """The arm swinging through its self-motion: the shoulder and elbow turn a lot while the hand
+    barely moves. On the lab arm (2026-12-10, domino trial 6) the skill held the hand straight down
+    near the base with j6 at 2.80 rad and j4 near its limit; the IK then swung j5/j7 and finally j1 and
+    j3 in opposite directions (about 1 rad each in 3 s) with the tool almost still. The operator saw
+    violent shaking and pressed the e-stop. No joint, tool-speed or wrist check fired.
+
+    `check(q, fk)` returns why, or None: within the last `window` steps, joints 1-4 moved more than
+    `min_travel` rad in total (net, not path) and that travel exceeds `ratio` x (tool translation /
+    0.1 m + tool rotation in rad + 0.05). Fitted on every real session of 2026-12-10: only trial 6
+    exceeds 1.8 (2.8, at 128.2 s); the highest otherwise is 1.42 (the in-air motion test)."""
+
+    def __init__(self, window: int = 40, min_travel: float = 0.8, ratio: float = 1.8):
+        self.window, self.min_travel, self.ratio = int(window), float(min_travel), float(ratio)
+        self.reset()
+
+    def reset(self) -> None:
+        self._hist: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
+
+    def check(self, q, fk: Callable[[np.ndarray], tuple[np.ndarray, np.ndarray]]) -> str | None:
+        q = np.asarray(q, dtype=float)
+        if q.size < 7:
+            return None
+        pos, quat = fk(q)
+        self._hist.append((q.copy(), np.asarray(pos, dtype=float).copy(), np.asarray(quat, dtype=float).copy()))
+        if len(self._hist) > self.window:
+            self._hist.pop(0)
+        if len(self._hist) < self.window:
+            return None
+        q0, p0, r0 = self._hist[0]
+        travel = float(np.abs(q[:4] - q0[:4]).sum())
+        if travel <= self.min_travel:
+            return None
+        moved = float(np.linalg.norm(self._hist[-1][1] - p0))
+        dot = abs(float(np.dot(self._hist[-1][2], r0)))  # quaternions (w, x, y, z), sign-free
+        turned = 2.0 * float(np.arccos(min(1.0, dot)))
+        score = travel / (moved / 0.1 + turned + 0.05)
+        if score > self.ratio:
+            return (f"self-motion: joints 1-4 moved {travel:.2f} rad in {self.window} steps while the tool "
+                    f"moved {moved * 1000:.0f} mm and turned {turned:.2f} rad")
+        return None
+
+
 class Safety:
     def __init__(self, limits: SafetyLimits, workspace: Workspace):
         self.limits = limits
