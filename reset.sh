@@ -27,23 +27,6 @@ export PYTHONPATH=$FRANKAPY:${PYTHONPATH:-}
 args=()
 [[ ${1:-} == --close ]] && args+=(-c)
 
-# Home the gripper first. A hard knock on the fingers (a table or rim force stop) can throw off
-# its width calibration: on 2026-12-10 it then read 49 mm fully open and ~0 mm on a loose grip,
-# twice. Homing closes the fingers fully and reopens them: keep the space between them empty.
-echo "Homing the gripper (franka_gripper homing) ..."
-/usr/bin/python3 - <<'EOF'
-import sys
-import actionlib, rospy
-from franka_gripper.msg import HomingAction, HomingGoal
-rospy.init_node("reset_gripper_homing", anonymous=True)
-c = actionlib.SimpleActionClient("/franka_gripper_1/homing", HomingAction)
-if not c.wait_for_server(rospy.Duration(10)):
-    sys.exit("gripper homing action not available: is the control stack running?")
-c.send_goal(HomingGoal())
-if not c.wait_for_result(rospy.Duration(40)) or not c.get_result().success:
-    sys.exit(f"gripper homing failed: {c.get_result()}")
-EOF
-
 echo "Homing the arm (frankapy reset_arm.py) ..."
 /usr/bin/python3 "$FRANKAPY/scripts/reset_arm.py" "${args[@]}"
 
@@ -69,6 +52,33 @@ else:
     print("joints:", [round(x, 3) for x in q], file=sys.stderr)
     sys.exit(1)
 EOF
+
+# Home the gripper once the arm is home, clear of the table: homing closes the fingers fully, and
+# with an object between them (2026-12-10: a can the skill had just set down) it calibrates wrong.
+# A hard knock on the fingers (a table or rim force stop) can throw off
+# its width calibration: on 2026-12-10 it then read 49 mm fully open and ~0 mm on a loose grip,
+# twice. Homing closes the fingers fully and reopens them: keep the space between them empty.
+if [[ ${1:-} != --close ]]; then  # homing ends with the fingers open
+echo "Homing the gripper (franka_gripper homing) ..."
+/usr/bin/python3 - <<'EOF'
+import sys
+import actionlib, rospy
+from franka_gripper.msg import HomingAction, HomingGoal
+rospy.init_node("reset_gripper_homing", anonymous=True)
+from franka_gripper.msg import MoveAction, MoveGoal
+# open first: a skill that ended holding an object (2026-12-10, can trial 3) made homing fail
+m = actionlib.SimpleActionClient("/franka_gripper_1/move", MoveAction)
+if m.wait_for_server(rospy.Duration(10)):
+    m.send_goal(MoveGoal(width=0.08, speed=0.05))
+    m.wait_for_result(rospy.Duration(15))
+c = actionlib.SimpleActionClient("/franka_gripper_1/homing", HomingAction)
+if not c.wait_for_server(rospy.Duration(10)):
+    sys.exit("gripper homing action not available: is the control stack running?")
+c.send_goal(HomingGoal())
+if not c.wait_for_result(rospy.Duration(40)) or not c.get_result().success:
+    sys.exit(f"gripper homing failed: {c.get_result()}")
+EOF
+fi
 
 # The opened gripper must read its full 80 mm; a short reading means the calibration is off.
 if [[ ${1:-} != --close ]]; then
