@@ -27,6 +27,23 @@ export PYTHONPATH=$FRANKAPY:${PYTHONPATH:-}
 args=()
 [[ ${1:-} == --close ]] && args+=(-c)
 
+# Home the gripper first. A hard knock on the fingers (a table or rim force stop) can throw off
+# its width calibration: on 2026-12-10 it then read 49 mm fully open and ~0 mm on a loose grip,
+# twice. Homing closes the fingers fully and reopens them: keep the space between them empty.
+echo "Homing the gripper (franka_gripper homing) ..."
+/usr/bin/python3 - <<'EOF'
+import sys
+import actionlib, rospy
+from franka_gripper.msg import HomingAction, HomingGoal
+rospy.init_node("reset_gripper_homing", anonymous=True)
+c = actionlib.SimpleActionClient("/franka_gripper_1/homing", HomingAction)
+if not c.wait_for_server(rospy.Duration(10)):
+    sys.exit("gripper homing action not available: is the control stack running?")
+c.send_goal(HomingGoal())
+if not c.wait_for_result(rospy.Duration(40)) or not c.get_result().success:
+    sys.exit(f"gripper homing failed: {c.get_result()}")
+EOF
+
 echo "Homing the arm (frankapy reset_arm.py) ..."
 /usr/bin/python3 "$FRANKAPY/scripts/reset_arm.py" "${args[@]}"
 
@@ -52,3 +69,22 @@ else:
     print("joints:", [round(x, 3) for x in q], file=sys.stderr)
     sys.exit(1)
 EOF
+
+# The opened gripper must read its full 80 mm; a short reading means the calibration is off.
+if [[ ${1:-} != --close ]]; then
+/usr/bin/python3 - <<'EOF'
+import sys, time
+import rospy
+from sensor_msgs.msg import JointState
+rospy.init_node("reset_gripper_check", anonymous=True)
+deadline = time.time() + 10
+while True:
+    w = sum(rospy.wait_for_message("/franka_gripper_1/joint_states", JointState, timeout=5).position)
+    if w >= 0.075 or time.time() > deadline:
+        break
+    time.sleep(0.2)
+if w < 0.075:
+    sys.exit(f"gripper reads {w*1000:.1f} mm open, expected ~80 mm: re-home it (fingers clear) before a trial")
+print(f"gripper open {w*1000:.1f} mm")
+EOF
+fi

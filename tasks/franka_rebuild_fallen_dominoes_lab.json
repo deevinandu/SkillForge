@@ -8,7 +8,7 @@
       "ee_site": "tcp",
       "gripper": "parallel",
       "max_gripper_width": 0.08,
-      "fingertips": "foam"
+      "fingertips": "rigid"
     },
     "table": {
       "width": 1.1,

@@ -337,3 +337,13 @@ Next attempt: for dominoes at x < 0.40 and y < -0.08, first slide them with the 
 Do not repeat the fixes in RATIONALE.md: they remove the false-hold and stale-belief chains, but they did not raise success on their own.
 Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
 
+
+## 2026-12-10 evening (lab PC): fingertips and gripper calibration
+- This arm's fingers are bare: no foam or sponge (the old arm had sponge). The lab domino task now says
+  "fingertips": "rigid". Every domino skill up to 0.1.5 was forged with foam: grippy, soft pads that forgive
+  a loose or off-centre pinch. 0.1.5 registers 26/50 on the lab twin with rigid tips. Restart the camera-twin
+  forge from the rigid-tip task.
+- Real trial 5 (0.1.5) is INVALID: the gripper's width calibration was off again (49 mm fully open, ~0 mm on
+  every close, so loose grasps). A hard knock on the fingers (the can trials' table and rim force stops)
+  seems to cause it. reset.sh now re-homes the gripper and checks it opens to ~80 mm before every trial.
+  Trial 4's slip may have the same cause: treat it as weak evidence about the skill.

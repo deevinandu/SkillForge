@@ -1,6 +1,6 @@
 {
   "id": "franka_stack_can_pyramid_bashful",
-  "instruction": "Stand the six cans up into a pyramid: three in a row 8 mm apart, two on top straddling the gaps, one on top. Lab cell layout: rows run along x so the fixed camera (at x 0.55, y 0.40) sees them face on. New lab arm (iam-bashful): its table, shelves and foam fingertips. Cans start in two rows at y -0.06 and -0.16, clear of the right-hand shelf.",
+  "instruction": "Stand the six cans up into a pyramid: three in a row 8 mm apart, two on top straddling the gaps, one on top. Lab cell layout: rows run along x so the fixed camera (at x 0.55, y 0.40) sees them face on. New lab arm (iam-bashful): its table, shelves and bare (rigid, no foam) fingertips. Cans start in two rows at y -0.06 and -0.16, clear of the right-hand shelf.",
   "scene": {
     "robot": {
       "name": "franka_panda",
@@ -8,7 +8,7 @@
       "ee_site": "tcp",
       "gripper": "parallel",
       "max_gripper_width": 0.08,
-      "fingertips": "foam"
+      "fingertips": "rigid"
     },
     "table": {
       "width": 1.1,

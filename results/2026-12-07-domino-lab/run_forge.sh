@@ -39,6 +39,6 @@ unset PYTHONPATH
 exec .venv/bin/python -m skillforge.cli forge "tasks/$TASK.json" \
   --env "$FACTORY" --seed-skill "$SEED" \
   --improver claude-code --model "${MODEL:-claude-sonnet-5-5}" \
-  --rounds "${ROUNDS:-6}" --rollouts "${ROLLOUTS:-50}" --target 0.9 --dev-seeds "${DEV_SEEDS:-30}" --timeout "${TIMEOUT:-2400}" \
+  --rounds "${ROUNDS:-6}" --rollouts "${ROLLOUTS:-50}" --target "${TARGET:-0.9}" --dev-seeds "${DEV_SEEDS:-30}" --timeout "${TIMEOUT:-2400}" \
   --lessons "$L/lib" --lesson-policy scoped --verify-seeds 1000-1029 \
   --library "$L/library" --out "$L/forge"
