@@ -151,3 +151,32 @@ def test_perception_books_holds_on_the_pads_opening():
     t = TablePerception(NS(radius=0.0254), None, "fixed", pad_gap=0.017)
     assert t._opening(NS(gripper_width=0.034)) == pytest.approx(0.051)  # a 50.8 mm can reads ~34 mm
     assert t._holding(NS(gripper_width=0.034)) and not t._holding(NS(gripper_width=0.0))  # 0 = closed on nothing
+
+
+def test_a_released_can_is_measured_once_in_clear_view():
+    from types import SimpleNamespace as NS
+
+    from skillforge.real.background import TablePerception
+
+    up = np.array([1.0, 0.0, 0.0, 0.0])
+    t = TablePerception(NS(radius=0.0254, half_height=0.0419), None, "fixed")
+    booked, seen = np.array([0.50, 0.08, 0.0480]), np.array([0.50, 0.08, 0.0421])  # let go 6 mm up; it settled
+    other, other_seen = np.array([0.44, 0.08, 0.0419]), np.array([0.441, 0.081, 0.0425])
+    t.pos, t.quat, t.booked = {"cyl_2": booked.copy(), "cyl_1": other.copy()}, {"cyl_2": up, "cyl_1": up}, {"cyl_2"}
+    t._cam_pos = np.array([0.55, 0.40, 0.52])  # the lab camera
+    dets = [np.r_[seen, up], np.r_[other_seen, up]]
+    down = [0.0, 1.0, 0.0, 0.0]  # the hand pointing down
+    t._apply(dets, ee=np.r_[0.50, 0.08, 0.15, down])  # the hand right above it, in the line of sight
+    assert np.allclose(t.pos["cyl_2"], booked) and "cyl_2" in t.booked
+    t._apply(dets, ee=np.r_[0.30, -0.30, 0.40, down])  # the arm away to the side: measure it
+    assert np.allclose(t.pos["cyl_2"], seen) and not t.booked and "perception:settled:cyl_2" in t.events
+    assert np.allclose(t.pos["cyl_1"], other)  # never released: bookkeeping stands within `moved`
+
+
+def test_segment_hits_box():
+    from skillforge.real.background import _segment_hits_box
+
+    half = [0.1, 0.1, 0.1]
+    assert _segment_hits_box([-1, 0, 0], [1, 0, 0], half)  # straight through
+    assert not _segment_hits_box([-1, 0.5, 0], [1, 0.5, 0], half)  # passes beside it
+    assert not _segment_hits_box([-1, 0, 0], [-0.5, 0, 0], half)  # stops short of it

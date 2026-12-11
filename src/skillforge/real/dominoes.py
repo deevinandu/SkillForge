@@ -812,7 +812,7 @@ class DominoTablePerception(TablePerception):
         c = getattr(self, "_camera_pos", None)
         if c is None or ee is None:
             return False
-        p, e = np.asarray(p, dtype=float), np.asarray(ee, dtype=float)
+        p, e = np.asarray(p, dtype=float), np.asarray(ee, dtype=float)[:3]  # ee may carry the hand's quaternion
         v = p - c
         L = float(v @ v)
         if L < 1e-12:

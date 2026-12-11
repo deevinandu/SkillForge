@@ -148,6 +148,29 @@ def _lying(q) -> bool:
     return abs(1 - 2 * (x * x + y * y)) < 0.5  # R[2, 2], the axis' vertical component
 
 
+def _quat_mat(q) -> np.ndarray:
+    w, x, y, z = (float(v) for v in q)
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+                     [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+                     [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
+
+
+def _segment_hits_box(a, b, half) -> bool:
+    """Does the segment a-b pass through the axis-aligned box |x| <= half (slab test)?"""
+    a, b, half = (np.asarray(v, dtype=float) for v in (a, b, half))
+    d = b - a
+    t0, t1 = 0.0, 1.0
+    for i in range(3):
+        if abs(d[i]) < 1e-12:
+            if abs(a[i]) > half[i]:
+                return False
+            continue
+        u, v = (-half[i] - a[i]) / d[i], (half[i] - a[i]) / d[i]
+        t0, t1 = max(t0, min(u, v)), min(t1, max(u, v))
+        if t0 > t1:
+            return False
+    return True
+
 class TablePerception:
     """Bookkeeping for precision, the camera for change: what the lab uses for the can tasks.
 
@@ -214,6 +237,10 @@ class TablePerception:
         self._width_hist: deque = deque(maxlen=self.grasp_window)  # recent finger widths: see _grasped
         self._held_steps = 0  # steps since the current hold was booked
         self._candidate: dict[str, np.ndarray] = {}  # name -> a far detection seen once (confirm next time)
+        # records booked where the hand let go, not yet measured: the next clear view replaces them
+        # with the camera's measurement (see _apply)
+        self.booked: set[str] = set()
+        self._cam_pos: np.ndarray | None = None  # the camera's position, from the last frame's calibration
 
     def reset(self, task: TaskSpec) -> None:
         self.close()
@@ -226,6 +253,7 @@ class TablePerception:
         frame = self.frames.capture(self.camera)
         if frame is None:
             return None
+        self._cam_pos = np.asarray(frame.T_world_cam, dtype=float)[:3, 3].copy()
         dets = self.inner.detect([frame])
         return self._supported(dets)
 
@@ -275,6 +303,30 @@ class TablePerception:
         t = float(np.clip(np.dot(q - a, ab) / max(float(np.dot(ab, ab)), 1e-12), 0.0, 1.0))
         return float(np.linalg.norm(q - (a + t * ab))) < self.shadow
 
+    # The Franka Hand as a box in the hand frame (z from the flange to the fingertips, y the fingers'
+    # travel axis): 204 mm across the fingers, 63 mm deep, from the flange to the tool point (the TCP
+    # offset, 103.4 mm). Its datasheet size plus 10 mm all round.
+    HAND_HALF = np.array([0.0315, 0.102, 0.0517]) + 0.010
+    HAND_CENTRE_Z = -0.0517  # metres along the hand's z from the tool point to the box centre (toward the flange)
+
+    def _hand_over(self, p, ee) -> bool:
+        """Does the camera's line of sight to the top of the can at `p` pass through the hand? A released
+        can is measured only in clear view. `ee`: the hand's position, then its quaternion (w, x, y, z).
+        The base-to-hand `_shadowed` test is too wide for this: with the hand above `clear_z` the arm's
+        line passes over the whole pyramid (twin: no released can was ever measured). Without the
+        camera's position or the hand's orientation, fall back to `_shadowed`."""
+        if ee is None:
+            return False
+        ee = np.asarray(ee, dtype=float)
+        if self._cam_pos is None or ee.size < 7:
+            return self._shadowed(p, ee)
+        q = np.asarray(p, dtype=float).copy()
+        q[2] += float(getattr(self.inner, "half_height", 0.0) or 0.0)  # the can's top, what the camera sees
+        R = _quat_mat(ee[3:7])
+        centre = ee[:3] + R[:, 2] * self.HAND_CENTRE_Z
+        a, b = R.T @ (self._cam_pos - centre), R.T @ (q - centre)  # the sight line in the hand's frame
+        return _segment_hits_box(a, b, self.HAND_HALF)
+
     def _apply(self, dets: list, ee=None) -> None:
         """Change detection: move a record only if the camera finds that can far from it.
         `ee`: the hand when the frame was captured; cans under the arm then are not moved."""
@@ -287,7 +339,15 @@ class TablePerception:
                 continue
             matched[n] = k
             free.remove(k)
-            if _lying(dets[k][3:]) != _lying(self.quat.get(n)):  # tipped over (or stood up) in place: real
+            if n in self.booked and not self._hand_over(self.pos[n], ee):
+                # a can booked where the hand let go: it settles a few mm from there (released above its
+                # spot, it drops onto the can or table below). Measure it once, in clear view. Kept as
+                # booked, can trial 4 (2026-12-10) built the pyramid but its records sat 5-10 mm above the
+                # spots and the auto check called it a failure.
+                self.pos[n], self.quat[n] = dets[k][:3].copy(), dets[k][3:].copy()
+                self.booked.discard(n)
+                self.events.append(f"perception:settled:{n}")
+            elif _lying(dets[k][3:]) != _lying(self.quat.get(n)):  # tipped over (or stood up) in place: real
                 self.pos[n], self.quat[n] = dets[k][:3].copy(), dets[k][3:].copy()
                 self.events.append(f"perception:tipped:{n}")
             elif _lying(dets[k][3:]):  # a lying can's axis is measured, not booked: keep the latest
@@ -347,6 +407,7 @@ class TablePerception:
                 n, p = min(self.pos.items(), key=lambda kv: float(np.linalg.norm(kv[1] - at)))
                 if np.linalg.norm(p - at) < self.hold_radius:
                     self.held, self.offset = n, p - at
+                    self.booked.discard(n)
                     self.version += 1
             elif not holding and self.held is not None:
                 if self._opening(obs) <= self.empty:  # collapsed: it slipped out
@@ -359,6 +420,7 @@ class TablePerception:
                     since = list(self._ee_hist)[-max(1, min(self._held_steps, len(self._ee_hist))):]
                     at = min(since, key=lambda e: float(e[2]))  # since the grasp only
                     self.pos[self.held] = at + self.offset
+                    self.booked.add(self.held)  # until the camera measures it in clear view
                 self.held = None
                 self.version += 1
                 self.due = True
@@ -377,11 +439,11 @@ class TablePerception:
                 if self.sync:
                     dets = self._detect(obs)  # already filtered to supported detections
                     if dets is not None:
-                        self._apply(dets, ee)
+                        self._apply(dets, np.r_[ee, np.asarray(obs.ee_quat, dtype=float)])
                     self.last_measure, self.due = now, False
                     self.n_measures += 1
                 elif self._thread is None or not self._thread.is_alive():
-                    self._thread = threading.Thread(target=self._measure_async, args=(self.version, obs, ee.copy()),
+                    self._thread = threading.Thread(target=self._measure_async, args=(self.version, obs, np.r_[ee, np.asarray(obs.ee_quat, dtype=float)]),
                                                     daemon=True)
                     self._thread.start()
                     self.last_measure, self.due = now, False
