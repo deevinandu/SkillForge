@@ -5,3 +5,4 @@ One line per ACCEPTED round: <A|B|C> round <n>: <k>/50, <what changed>. The lab 
 A r4: 2/50 rejected; camera height bias corrected from known resting heights (ZFIX); best so far; arrive guard kept: yes
 A r2: 4/50 rejected; night_A3 r2 (from the r4 line + stand guard, shelf-y cost): joint-space carry re-solved from several seed postures when it misses (JC_RESEED); best so far; arrive guard kept: yes
 A night_A4 r1: 8/50 rejected; builds on A r2 (4/50): stand hover reached in joint space from the home-branch IK solution (JHOVER); best so far; arrive guard kept: yes
+A night_A5 r2: 14/50 accepted; builds on A night_A4 r1 (8/50): side-lying dominoes near the base the relay can't reach are rolled flat with the closed-finger tip push first (TIP_FALLBACK); passes the gate; best so far; arrive guard kept: yes
