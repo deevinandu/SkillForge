@@ -540,6 +540,34 @@ class RealEnv:
         """(step, event) for every safety event since the last reset."""
         return list(self._arm.safety_log)
 
+    def clear_view_check(self, steps: int = 200, lift_z: float = 0.45) -> tuple[bool, int]:
+        """After a trial that ran out of steps with no verdict: lift the open hand straight up to `lift_z`,
+        then take it to the home tool pose (out of the fixed camera's view), so the estimator can measure
+        what the skill left, and judge it. Returns (success, steps used). Stops at once on a safety stop.
+
+        Can trials 4 and 5 (2026-12-10) built the pyramid with the last can placed a few seconds before the
+        step budget; the hand was still over it, those cans kept the height where the hand let go, and the
+        auto check said no while the operator said yes."""
+        obs = self._obs
+        if obs is None or self.stopped is not None:
+            return False, 0
+        p = np.asarray(obs.ee_pos, dtype=float)
+        lift = np.array([p[0], p[1], max(float(p[2]), lift_z)])
+        home = getattr(self._arm.controller, "home", None)  # no home pose (the stub robot): lift only
+        home_pos, home_quat = self._arm.controller.fk(home) if home is not None else (lift, np.asarray(obs.ee_quat, float))
+        for k in range(steps):
+            near = float(np.linalg.norm(np.asarray(obs.ee_pos, dtype=float) - lift)) < 0.01
+            target, quat = (np.asarray(home_pos, dtype=float), np.asarray(home_quat, dtype=float)) if near or \
+                k >= steps // 3 else (lift, np.asarray(obs.ee_quat, dtype=float))
+            if near:
+                lift = np.asarray(home_pos, dtype=float)
+            obs, info = self.step(Action(mode="ee", ee_pos=target, ee_quat=quat, gripper=0.0))
+            if info.success:
+                return True, k + 1
+            if info.terminated or self.stopped is not None:
+                return False, k + 1
+        return False, steps
+
     @property
     def command(self) -> tuple[np.ndarray, float]:
         """The joint targets and gripper command last sent to the robot (for logs and system ID)."""

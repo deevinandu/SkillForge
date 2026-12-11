@@ -1023,3 +1023,39 @@ def test_the_record_is_on_disk_before_the_operator_is_asked_for_the_label(stub_t
     env.render = lambda: np.zeros((48, 64, 3), dtype=np.uint8)
     run_trial(env, PickPlace(), stub_task, 0, Looking(), tmp_path)
     assert seen == {"arrays": True, "video": True}
+
+
+class _Still(PickPlace):
+    def act(self, obs):  # never finishes: holds the hand where it is
+        return Action(mode="ee", ee_pos=np.asarray(obs.ee_pos, float).copy(), ee_quat=np.asarray(obs.ee_quat, float).copy(),
+                      gripper=0.0)
+
+
+def test_a_timed_out_trial_gets_one_clear_view_check(stub_task, tmp_path):
+    from skillforge.real.runner import Label, run_trial
+
+    task = stub_task.model_copy(update={"max_steps": 6})
+    env, cell = cell_env(task)
+    calls = []
+    env.clear_view_check = lambda: (calls.append(1) or (True, 3))
+    ep, trial = run_trial(env, _Still(), task, 0, Fixed(Label(True)), tmp_path)
+    assert calls == [1] and trial.auto_success and "runner:clear_view_check:success:3" in ep.events
+
+
+def test_no_clear_view_check_after_a_crash_or_a_stop(stub_task, tmp_path):
+    from skillforge.real.runner import Label, run_trial
+
+    env, cell = cell_env(stub_task)
+    env.clear_view_check = lambda: pytest.fail("must not move the arm after a crash")
+    ep, trial = run_trial(env, Crashing(), stub_task, 0, Fixed(Label(False)), tmp_path)
+    assert ep.failure == "exception"
+
+
+def test_clear_view_check_lifts_the_open_hand(stub_task):
+    task = stub_task.model_copy(update={"max_steps": 3})
+    env, cell = cell_env(task)
+    obs = env.reset(0)
+    z0 = float(obs.ee_pos[2])
+    env.step(Action(mode="ee", ee_pos=np.asarray(obs.ee_pos, float), ee_quat=np.asarray(obs.ee_quat, float), gripper=0.0))
+    ok, used = env.clear_view_check(steps=30, lift_z=z0 + 0.05)
+    assert used > 0 and float(env._obs.ee_pos[2]) > z0 + 0.02 and env.command[1] == 0.0

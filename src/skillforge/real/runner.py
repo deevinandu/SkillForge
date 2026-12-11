@@ -389,6 +389,11 @@ def run_trial(env: RealEnv, skill: Skill, task: TaskSpec, seed: int, labeller: L
     except Exception as e:  # GuardedSkill has already stopped the arm
         crash = f"{type(e).__name__}: {e}"
         n = len(act_list)
+    # ran out of steps with no verdict (no crash, no stop): clear the camera's view and let it judge once more
+    if (not crash and not auto and not terminated and n >= task.max_steps and getattr(env, "stopped", None) is None
+            and hasattr(env, "clear_view_check")):
+        auto, extra = env.clear_view_check()
+        events.append(f"runner:clear_view_check:{'success' if auto else 'no'}:{extra}")
     vlm = None
     if judge is not None and (final := env.render()) is not None:
         vlm = judge.judge(task, [final]).success
