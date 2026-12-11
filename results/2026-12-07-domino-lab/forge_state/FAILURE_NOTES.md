@@ -400,3 +400,12 @@ the 25.6 mm width; trial 9's 33-35 mm was the 50.8 mm length). The twins now bui
   (weak) is reachable. Either tip it flat first with the closed gripper, then pinch across the width, or
   come in tilted so the pads close across the width.
 - A hold across the width reads ~8.6 mm, NOT ~0: a close that ends at ~0 is a miss.
+
+## Real trial 10 (lab_cell 0.1.6, seed 20, 2026-12-10 20:19; read from real_trials/2026-12-10/.../live.log by the laptop)
+No episode record (only live.log and the launcher output). Gripper readings below are READINGS: add the 17 mm closed gap.
+- The dry run before it already failed 0/3 with `ik_failure` and `safety:self_motion` on seeds 0-2: the twin predicted this trial.
+- t 10-14 s: descent onto domino_4 (on its narrow side) at (0.371, 0.113), TCP z 0.018, j4 -2.20, j6 +2.04. Close: reading 3.5 -> 1.5 mm (pads ~18.5 mm apart, i.e. across the 16.2 mm THICKNESS: nothing held). Lifted to z 0.085 with nothing, opened (38.6 mm) at z 0.12.
+- t 22-38 s: hovered at (0.40, 0.126, 0.17), then descended again at the same spot to z 0.066 and z 0.019.
+- t 40-44 s: second close, reading 1.5 -> 0.0 mm: a miss again (the same thickness pinch on the same narrow-side domino). Lifted, opened.
+- t 50-57 s: the TOOL STOOD STILL at (0.391, 0.125, 0.137) while j4 went -2.06 -> -2.54 and j6 +1.56 -> +2.39 in 6 s and still rising when the log ends (the self-motion trap of trials 6 and 9, a third time, here without any domino in hand).
+So on this arm: (1) a narrow-side domino pinched straight from above is a thickness pinch and can never hold (two misses in a row at the same spot: do not retry the same pinch, tip it flat or pinch the length); (2) near (0.39, 0.12) with the hand pointing down, the IK keeps winding j4/j6 toward their limits while the tool stays put: reject any target whose IK solution needs j4 < -2.4 or j6 > 2.2 near the base, and approach that region from farther out or with the hand turned.
