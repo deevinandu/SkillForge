@@ -432,6 +432,18 @@ to stay under the old 2.90 guard, and that pinned wrist is what swung, froze and
 the dry run and both twins now stop at j6 >= 2.70 (`lab_limits().wrist_j6_max`). Plan with j6 <= 2.6; a pose
 that needs more is the wrong approach (come in tilted away from the base, from farther out, or move the
 domino outward first).
+## franka_rebuild_fallen_dominoes_lab 0.1.1 (from 0.1.0 at 0%)
+Change: The gate's dominant failure (46/50) was `ik_failure:wrist_singularity`: the lab arm's guard now trips at j6 2.70, but the skill still capped j6 targets at 2.80 and planned with a 2.65 soft limit, so I lowered the runtime/plan cap to 2.64 and the plan soft limit to 2.45, and added a null-space bias in `_ik` that pulls j6 toward 2.35 without moving the tool (a plain 2.60 hard cap alone traded tool pose for j6 and drove fingers into the table).
+I also added a joint-space carry (`_jgoto`, joint targets passed straight through `act`) that is used only when a carry goal with j6 <= 2.58, clear walls and a safe tool height exists; probes show it rarely applies, because the far place pose (domino_4's spot at x 0.542) needs j6 above the cap from every IK seed.
+Wrist trips on dev fell from 28/30 to 0
+Why it still fails / next: With the wrist guard respected, 0/100 dev seeds still fail: 82 `collision` and 15 `grasp_slip` (dev_eval summary), and the collisions are the last event of slip/miss-and-retry chains, not their first cause.
+Two dev seeds collide in the very first relay of domino_4: in 100001 both fingers hit the table during the tilted relay descent at (0.38, 0.14) (also in the baseline), and in 100007 the hand hits shelf_left at step 86 relaying domino_4 at y 0.21 with a 0.4 rad tilted hand (plan cost 33), as step-75 probes showed.
+A stand probe on 10 seeds found the first stand of domino_4 succeeding in 3 (100000, 100004, 100009); 2 others failed as `carryfail` (100003 stalled 0.37 rad short with j6 at the 2.64 cap, 100006 2.4 rad off), and 2 more as `liftmiss` thickness pinches of a narrow-side domino after its side relays (100002, 100005).
+The far spot (x 0.542) cannot be reached in the planned orientation under the cap: the best IK from the start pose leaves 4 cm and 0.23 rad of error with j6 pinned at 2.64 (`jgoto none` log), so stands succeed only through the "close enough" rule and the tilt servo.
+Each successful stand takes 74-91 s and the episode is 400 s, so four stands plus the push fit only if nothing is retried.
+Next attempt: let the place yaw vary a little (or grasp the domino nearer its centre) so the far place pose fits under j6 2.6; add the hand's width along the finger axis to the relay planner's shelf_left check; and never stand a narrow-side domino with a thickness pinch 
+Gate: REJECTED (no significant gain vs 0.1.0: +1/-0 p=0.5 (alpha 0.1))
+
 
 ## Every spot IS reachable within the 2.70 wrist limit (checked 2026-12-10 23:25, lab twin IK, no guard)
 Holding a standing domino across its 25.6 mm width (fingers along world y, tool point at z 0.035 over the spot):
@@ -440,3 +452,15 @@ Holding a standing domino across its 25.6 mm width (fingers along world y, tool 
 - tilted 0.3 or 0.5 rad AWAY from the base: j6 2.97-3.25 at every spot (over the limit).
 So domino_4 at x 0.542 is not infeasible: place and stand dominoes with the hand leaning ~0.3 rad toward
 the base (not away from it, not 0.5+), and seed the IK from that tilt. Do not cap the tool pose to save j6.
+## franka_rebuild_fallen_dominoes_lab 0.1.1 (from 0.1.0 at 0%)
+Change: Version 0.1.1 targets the gate's dominant failure (46/50, `ik_failure:wrist_singularity`). The lab arm's guard now stops at j6 2.70, but the skill capped j6 targets at 2.80 and planned with a 2.65 soft limit.
+I lowered the runtime and planning cap to 2.60 and the planning soft limit to 2.40. Above j6 2.30, the IK's exact null-space projector now pulls j6 back down (gain 0.5), so the other joints absorb the pose instead of the tool pose being traded away.
+Dev success went from 0/30 (28 wrist trips) to 1/30 (1 wrist trip; the rest are 27 collisions and 1 grasp_slip). That is the same small gain the earlier 0.1.1 got, and the gate may again call it not significant.
+None of the other variants beat it on dev, and each was run once on 30 seeds: shifting the row 2 cm toward the base, an unwind-to
+Why it still fails / next: With j6 capped at 2.60, wrist trips fell from 28/30 to 1-2/30, but every episode still fails. The new last tags (`collision` with shelf_1/2/3, shelf_left or the table, and `grasp_slip`) are the ends of miss/slip retry chains, not their causes.
+A `PROBE_STAND` run (10 dev seeds) shows the first cause in 4-6/10 seeds is a `liftmiss` on domino_4 or domino_3 that really lies on its NARROW side (true Rd row 2 = [0, ±1, 0], fingers closed to 0-2 mm). The program log shows the camera had called it FLAT, so `_stand` took the flat path (stage relay, then a short-axis pinch) and pinched across the 16.2 mm thickness, which the 17 mm closed lab fingers can never hold.
+Two more seeds fail at once in the first relay of domino_4: 100007 hits `shelf_left` at step 86 with a hand tilted toward +y at y ≈ 0.2, and in 100001 the fingers hit the table at step 134 (raising the tilted relay pinch by 10 mm*sin(tilt) moves this to step 4346).
+I tried and switched off (flags `SIDE_W_MM`, `TIP_MAX`) a fix that books a domino as side-lying when a short-axis close ends at ≤2 mm, then tips it flat with the closed fingers. Dev stayed 0/30, and the tip's start point on the shelf side put the fingers into shelf_1 (seeds 100000, 100009).
+Next attempt: keep the close-width side detection, but tip from the table-centre side (push it toward the shelf, or roll it with a length pinch) and confirm the domino turned (re-pinch width ~8.6 mm) before the stand; also remove relay hands that lean toward +y near shelf_left
+Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
+
