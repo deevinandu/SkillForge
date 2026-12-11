@@ -355,3 +355,11 @@ Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
   never booked that hold; the skill then works from its own put-down belief (`ovr`) and its smoothed estimate (`sm`),
   which can point at where the domino was, not where it is. After a slip, re-measure from above and trust the
   camera's fresh estimate, not a remembered pose.
+- Trial 6 ended with the operator pressing the e-stop: "it started shaking again at the end". The bridge log
+  shows no controller oscillation (measured joints track the commands within ~0.05 rad). At t ~118 s j6 sat
+  at 2.80 rad (the wrist cap) and j4 at -2.97..-3.00 (near its -3.07 limit): the hand was pointed straight
+  down close to the base. The skill then asked for poses the wrist could not give, so the IK made up for it
+  with the whole arm: j5 swept 0 -> -2.4 rad, j7 1.1 -> 2.8 (its limit), and finally j1 and j3 swung in
+  opposite directions (-0.03 -> -1.08 and 0.19 -> 1.14 rad in 3 s) while the tool barely moved. To the
+  operator that looks like violent shaking. Keep every target pose away from the wrist cap and j4/j7 limits
+  near the base, and abort a move (do not re-plan into it) when j6 is at the cap.
