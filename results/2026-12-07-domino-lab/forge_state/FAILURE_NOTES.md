@@ -472,8 +472,11 @@ Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
     Never close unless the hand reached its grasp height; never plan picks at x < 0.32.
   - t 78-100: a LENGTH pinch held a domino (reading 32.9 = ~50 mm), carried it and stood it near (0.38, 0.00):
     standing in the live frame, but ~6 cm short of spot_domino_1 (x 0.44).
-  - t 115-180: four pinches from above on domino_4 lying on its NARROW side at (0.37, 0.11), z 0.017, each closing
-    to 0 (the 16.2 mm thickness: impossible with the 17 mm gap). Same pinch, same spot, repeated. Tip it flat or
-    pinch its length after the first miss; never repeat a pinch that closed to 0.
+  - CORRECTED (the first write-up blamed a thickness pinch): t 115-180 were four closes at domino_4's START spot,
+    which was EMPTY: domino_4 had been carried and stood up at t 78-100, but perception never booked that
+    length pinch as a hold (it only knew the width band), so its record never moved, and the skill went back
+    for it. Fixed in DominoTablePerception (a hold by the length counts too). Skill side: after a carry, check
+    the camera's record moved with you; a close at ~0 where the record says a domino is means the record is
+    stale: re-measure from above, do not retry the spot.
   - t 197-215: went to (0.55, -0.23) beside the right-hand shelf, where there is no domino, and closed on nothing:
     a ghost detection near the shelf. Ignore detections within ~4 cm of a shelf, or confirm them twice.

@@ -423,3 +423,24 @@ def test_start_at_names_dominoes_from_the_trial_start_poses():
     p, _q, base = est.refs["domino_1"]
     assert np.allclose(p[:2], [0.41, -0.10]) and base is False  # lying: not where it stands
     assert est.refs["domino_2"][2] is True  # untouched names keep the task's standing pose
+
+
+def test_a_domino_held_by_its_length_or_its_width_is_a_hold():
+    """Lab arm (pads 17 mm apart at a 0 reading): a narrow-side domino is pinched end to end. Real trial
+    12 (2026-12-11) carried one that way while the record stayed at its start."""
+    from types import SimpleNamespace as NS
+
+    from skillforge.real.dominoes import DominoTablePerception
+
+    def held_after(reading, steps=12):
+        t = DominoTablePerception(NS(radius=0.0128, half_height=0.0254), None, "fixed", pad_gap=0.017)
+        t._reset_state()
+        return [t._holding(NS(gripper_width=reading)) for _ in range(steps)][-1], t
+
+    assert held_after(0.0508 - 0.017)[0]  # end to end: the pads at ~50.8 mm, the reading ~33.8 mm
+    assert held_after(0.0256 - 0.017)[0]  # across the width: the pads at 25.6 mm, the reading ~8.6 mm
+    assert not held_after(0.0)[0]  # fully closed: the pads at 17 mm, nothing between them
+    ok, t = held_after(0.0508 - 0.017)
+    t.held = "domino_4"
+    assert t._holding(NS(gripper_width=0.0338))  # still held while the pads stay at the length
+    assert not t._holding(NS(gripper_width=0.0)) and t._opening(NS(gripper_width=0.0)) <= t.empty  # slipped out

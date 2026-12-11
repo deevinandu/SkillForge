@@ -777,19 +777,31 @@ class DominoTablePerception(TablePerception):
         self._widths: list[float] = []
 
     def _holding(self, obs) -> bool:
-        """Closed on a domino's width, and (for a new grasp) the fingers have stopped there. The
-        slow gripper passes through the width band on every close, also on nothing: booking a hold
-        then lifted the record with the hand, and the skill went on grasping air 11-43 cm above the
-        domino (camera twin, 2026-12-09). Closing below the band is a slip: the record is re-found
-        on the next measurement."""
+        """Closed on a domino's width OR its length, and (for a new grasp) the fingers have stopped
+        there. The slow gripper passes through the bands on every close, also on nothing: booking a
+        hold then lifted the record with the hand, and the skill went on grasping air 11-43 cm above
+        the domino (camera twin, 2026-12-09). Closing below the band is a slip: the record is re-found
+        on the next measurement.
+
+        The length band: on the lab arm (fingers 17 mm apart at 0) a domino on its narrow side is
+        pinched end to end, ~50.8 mm. With the width band only, real trial 12 (2026-12-11) carried
+        domino_4 and stood it up while its record stayed at its start, and the skill went back to the
+        empty spot four times."""
         w = 2 * float(self.inner.radius)
-        self.empty = w - self.grip_margin
+        length = 2 * float(self.inner.half_height)
         g = self._opening(obs)
         self._widths = (self._widths + [g])[-self.settle:]
-        band = w - self.grip_margin < g < w + self.slack
+        bands = [d for d in (w, length) if d - self.grip_margin < g < d + self.slack]
         if self.held is not None:
-            return band
-        return band and len(self._widths) == self.settle and max(self._widths) - min(self._widths) < 0.001
+            d = getattr(self, "_hold_dim", w)
+            self.empty = d - self.grip_margin
+            return d - self.grip_margin < g < d + self.slack
+        self.empty = w - self.grip_margin
+        steady = len(self._widths) == self.settle and max(self._widths) - min(self._widths) < 0.001
+        if bands and steady:
+            self._hold_dim = bands[0]
+            return True
+        return False
 
     def _detect(self, obs):
         frame = self.frames.capture(self.camera)
