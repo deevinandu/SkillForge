@@ -1,3 +1,5 @@
+> Superseded by `overnight.md` in this folder (01:45): follow that file instead.
+
 # Overnight domino forges on the laptops, 2026-12-11 (after 01:40)
 
 For the Claude sessions on laptops A, B and C. The operator has left the lab; the arm is stopped. Goal by
