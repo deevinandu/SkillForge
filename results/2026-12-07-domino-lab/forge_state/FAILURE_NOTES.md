@@ -379,3 +379,10 @@ Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
   going to pick the first"). Video: runs/real/20261210-200402-hw-*/video/episode_20.gif. The descent
   must keep the fingers and hand body clear of the domino it is about to pinch: open wide and centred,
   check the hand's lowest point against the domino's top (25.6 mm on its narrow side) before going down.
+- Real trial 9 (0.1.6, seed 20, 2026-12-10 20:10): FIRST DOMINO DONE on the real arm: domino_4 picked
+  (fingers at 33-35 mm, a real hold), carried and stood up near (0.37, 0.00). Then, going for the next
+  domino, the skill drove the hand back toward the base, to about (0.32, 0.11, 0.15), with j4 at its limit
+  (-3.00) and j6 at the wrist cap (2.80). The arm could not move (operator: "froze"), and ~7 s later
+  franka-interface ended the skill (BridgeError: robot_ended_skill). Same trap as trial 6's end push. Plan
+  every approach so that j4 stays > -2.8 and j6 < 2.6, e.g. approach dominoes near the base from farther
+  out or with less tilt; if IK needs a joint at its limit, choose another approach instead of waiting.

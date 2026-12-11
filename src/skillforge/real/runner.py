@@ -321,6 +321,27 @@ def _live(out: Path, frame: np.ndarray, n: int, obs, q) -> None:
         pass
 
 
+def _save_media(out: Path, task: TaskSpec, seed: int, obs_list, act_list, cmd_list, grip_list, trace, frames,
+                video_every: int) -> tuple[str | None, str | None]:
+    """Write `arrays/episode_<seed>.npz` and `video/episode_<seed>.gif`; return their paths (relative)."""
+    arrays = video = None
+    if act_list:
+        p = out / "arrays" / f"episode_{seed}.npz"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(p, **_arrays(task, obs_list, act_list, cmd_list, grip_list),
+                            **{"skill.trace": np.array(trace, dtype=str)})
+        arrays = str(p.relative_to(out))
+    if frames:
+        try:
+            from skillforge.eval.video import write_gif
+
+            write_gif(frames, out / "video" / f"episode_{seed}.gif", fps=task.control_hz / video_every)
+            video = f"video/episode_{seed}.gif"
+        except ImportError:
+            pass
+    return arrays, video
+
+
 def run_trial(env: RealEnv, skill: Skill, task: TaskSpec, seed: int, labeller: Labeller, out: Path | None = None,
               video_every: int = 4, judge=None, critic=None) -> tuple[Episode, Trial]:
     """`judge`: T6's `VLMJudge` (or anything with `judge(task, images) -> verdict`). Each call is
@@ -371,30 +392,19 @@ def run_trial(env: RealEnv, skill: Skill, task: TaskSpec, seed: int, labeller: L
     vlm = None
     if judge is not None and (final := env.render()) is not None:
         vlm = judge.judge(task, [final]).success
-    label = labeller.label(env, auto, events)
     trace, skill_failures = skill_trace(skill)
+    # Save the arrays and the video BEFORE asking for the label: the operator may close the window right
+    # after answering (domino trial 10, 2026-12-10: the GIF was cut off at 0 bytes).
+    arrays = video = None
+    if out is not None:
+        arrays, video = _save_media(out, task, seed, obs_list, act_list, cmd_list, grip_list, trace, frames, video_every)
+    label = labeller.label(env, auto, events)
     failure, detail = None, label.note
     if not label.success:
         tag, why = ("exception", crash) if crash else _classify(events, terminated, timed_out=n >= task.max_steps)
         failure = label.failure or tag
         detail = "; ".join(x for x in (label.note, f"auto: {tag}" + (f" ({why})" if why else ""),
                                        *(f"skill {f}" for f in skill_failures)) if x)
-    arrays = video = None
-    if out is not None:
-        if act_list:
-            p = out / "arrays" / f"episode_{seed}.npz"
-            p.parent.mkdir(parents=True, exist_ok=True)
-            np.savez_compressed(p, **_arrays(task, obs_list, act_list, cmd_list, grip_list),
-                                **{"skill.trace": np.array(trace, dtype=str)})
-            arrays = str(p.relative_to(out))
-        if frames:
-            try:
-                from skillforge.eval.video import write_gif
-
-                write_gif(frames, out / "video" / f"episode_{seed}.gif", fps=task.control_hz / video_every)
-                video = f"video/episode_{seed}.gif"
-            except ImportError:
-                pass
     sample = env.randomization_sample()
     episode = Episode(
         task_id=task.id, skill=skill.name, skill_version=skill.version, seed=seed, randomization=sample,

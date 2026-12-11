@@ -1002,3 +1002,20 @@ def test_a_trial_writes_a_live_frame_and_log_to_watch(stub_task, tmp_path):
     assert (tmp_path / "live.jpg").exists()
     lines = (tmp_path / "live.log").read_text().splitlines()
     assert lines and " ee " in lines[0] and " w " in lines[0]
+
+
+def test_the_record_is_on_disk_before_the_operator_is_asked_for_the_label(stub_task, tmp_path):
+    from skillforge.real.runner import Label, run_trial
+
+    seen = {}
+
+    class Looking:
+        def label(self, env, auto, events):
+            seen["arrays"] = (tmp_path / "arrays" / "episode_0.npz").exists()
+            seen["video"] = (tmp_path / "video" / "episode_0.gif").exists()
+            return Label(False)
+
+    env, cell = cell_env(stub_task)
+    env.render = lambda: np.zeros((48, 64, 3), dtype=np.uint8)
+    run_trial(env, PickPlace(), stub_task, 0, Looking(), tmp_path)
+    assert seen == {"arrays": True, "video": True}
