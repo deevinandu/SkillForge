@@ -102,3 +102,24 @@ def test_the_lab_cell_task_has_the_measured_shelves():
     assert tops["shelf_1"] == pytest.approx(0.145) and tops["shelf_3"] == pytest.approx(0.542)
     assert tops["shelf_left"] == pytest.approx(0.125)
     assert all(o.size[0] == pytest.approx(0.0081) for o in t.scene.objects if not o.fixed)
+
+
+def test_the_camera_height_error_comes_from_the_seed_and_tilts_with_x():
+    from skillforge.real.lab_twin import CAL_X0
+
+    task = lab_task()
+    cal = ((0.005, 0.005), (0.02, 0.02))  # a fixed error: 5 mm at CAL_X0, 2 cm per metre of x
+    true_env, env = LabTwinEnv(task), LabTwinEnv(task, cal_z=cal)
+    t, o = true_env.reset(3), env.reset(3)
+    for n in t.objects:
+        x = t.objects[n].pos[0]
+        assert o.objects[n].pos[2] - t.objects[n].pos[2] == pytest.approx(0.005 + 0.02 * (x - CAL_X0), abs=1e-9)
+        assert np.allclose(o.objects[n].pos[:2], t.objects[n].pos[:2])
+    wide = ((-0.003, 0.012), (-0.01, 0.03))
+    draws = []
+    for seed in (1, 1, 2):
+        e = LabTwinEnv(task, cal_z=wide)
+        e.reset(seed)
+        draws.append(e._cal)
+    assert draws[0] == draws[1] and draws[0] != draws[2]  # same seed, same error
+    assert -0.003 <= draws[0][0] <= 0.012 and -0.01 <= draws[0][1] <= 0.03

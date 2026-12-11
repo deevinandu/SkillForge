@@ -1,48 +1,49 @@
 {
-  "T_world_cam": [
-    [
-      -0.9951862156540539,
-      0.004866866447715315,
-      -0.09788110023463456,
-      0.45743141094839
-    ],
-    [
-      0.07317729474952253,
-      0.7012524301597802,
-      -0.7091474548555775,
-      0.40310502767497836
-    ],
-    [
-      0.06518803345173116,
-      -0.7128964460607038,
-      -0.6982328963094716,
-      0.5162594750715354
-    ],
-    [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-    ]
+ "T_world_cam": [
+  [
+   -0.9933763795200529,
+   -0.011932483658476493,
+   -0.1142846640865326,
+   0.46956427224300185
   ],
-  "method": "eye-to-hand, tag positions only (Kabsch + hand offset)",
-  "pairs": 21,
-  "rms_mm": 1.7555799485112367,
-  "max_mm": 3.4727953261294773,
-  "tag_in_hand_m": [
-    0.020843161818962286,
-    -0.0007351379187778891,
-    -0.05665459827438294
+  [
+   0.07327911970953144,
+   0.7003072655006147,
+   -0.7100703517973744,
+   0.40378764644521276
   ],
-  "marker_size_m": 0.0246,
-  "serial": "217222068339",
-  "dict": "DICT_4X4_50",
-  "marker_id": 5,
-  "size": [
-    1280,
-    720
+  [
+   0.08850728346428674,
+   -0.7137417948535668,
+   -0.6947942940561477,
+   0.5147154498078148
   ],
-  "depth_scale": 0.0010000000474974513,
-  "z_correction_m": 0.0083,
-  "z_correction_note": "2026-12-07: the camera put the table plane at z -0.0083 (lab frame 20261207-204509, x 0.3-0.7); the robot is bolted to the table (tabletop z 0), and the guide-mode probe with the sim's 9.8 mm fingertip offset put it at z ~0.000. Raised by 8.3 mm. Uncorrected: T_world_cam_raw.json."
+  [
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ]
+ ],
+ "method": "eye-to-hand, tag positions only (Kabsch + hand offset)",
+ "pairs": 21,
+ "rms_mm": 1.7555799485112367,
+ "max_mm": 3.4727953261294773,
+ "tag_in_hand_m": [
+  0.020843161818962286,
+  -0.0007351379187778891,
+  -0.05665459827438294
+ ],
+ "marker_size_m": 0.0246,
+ "serial": "217222068339",
+ "dict": "DICT_4X4_50",
+ "marker_id": 5,
+ "size": [
+  1280,
+  720
+ ],
+ "depth_scale": 0.0010000000474974513,
+ "z_correction_m": 0.0083,
+ "z_correction_note": "2026-12-07: the camera put the table plane at z -0.0083 (lab frame 20261207-204509, x 0.3-0.7); the robot is bolted to the table (tabletop z 0), and the guide-mode probe with the sim's 9.8 mm fingertip offset put it at z ~0.000. Raised by 8.3 mm. Uncorrected: T_world_cam_raw.json.",
+ "relevel_20261210": "2026-12-10 19:38: after the camera was disturbed (can trial 3 read cans 7-12 mm high), the table plane fitted from depth (frame runs/real/camera/relevel-193827, x 0.28-0.72, y -0.30..0.15, 208900 points) was z = 0.0236 x + 0.0013 y + -0.0099; rotated by 1.35 deg about (0.45, -0.05) and shifted so the table is z 0. Previous: T_world_cam_before_relevel_20261210.json"
 }

@@ -36,12 +36,18 @@ GRIP_DELAY = 10  # control steps (0.5 s) between a gripper command and the finge
 GRASP_WINDOW = 40  # as TablePerception: the grasp is the lowest hand position of this many steps
 SLACK = 0.005  # metres above an object's width at which the fingers count as closed on it
 FORCE_LIMIT = 20.0  # N, RealEnv's SafetyLimits.force
+# The fixed camera's calibration drifts: after it was disturbed (2026-12-10, between can trials 2 and 3)
+# the table read 4-5 mm high at its far end and standing cans 7-12 mm high, more the farther out (trial 3:
+# cans released with ~0 mm to spare, the farthest stalled 2 mm into the table and was held there). Earlier
+# trials read them within 2 mm. The twin draws a height error b + g (x - CAL_X0) per episode in this range.
+CAL_X0 = 0.45
+CAL_Z = ((-0.003, 0.012), (-0.01, 0.03))
 
 
 class LabTwinEnv:
     def __init__(self, task: TaskSpec, grip_delay: int = GRIP_DELAY, force_limit: float = FORCE_LIMIT,
                  grip_speed: float | None = None, width_period: int = 1, wrist_guard: bool = False,
-                 franka_walls: bool = False, joint_limits=None, **kwargs):
+                 franka_walls: bool = False, joint_limits=None, cal_z=None, **kwargs):
         """grip_speed: finger speed (m/s, the opening's rate of change) after the delay; None = as fast
         as the sim's actuator (the original twin). width_period: the observed opening is refreshed every
         this many steps (the lab's gripper state arrives every 0.3-0.4 s). See make_env_bashful."""
@@ -69,6 +75,10 @@ class LabTwinEnv:
         self.wrist = WristGuard() if wrist_guard else None
         # franka_walls: end the episode where franka-interface ends the real skill (safety.FRANKA_WALLS)
         self.franka_walls = bool(franka_walls)
+        # cal_z: ((lo, hi) height error at x = CAL_X0, (lo, hi) its slope per metre of x), drawn per
+        # episode from the seed: the camera's calibration drifts (see CAL_Z). None = perfect camera.
+        self.cal_z = cal_z
+        self._cal = (0.0, 0.0)
         self._dt = 1.0 / float(task.control_hz)
         self._max_width = float(task.scene.robot.max_gripper_width)
         self._width = {o.name: 2 * float(o.size[0]) for o in task.scene.objects
@@ -112,6 +122,13 @@ class LabTwinEnv:
                 objs[n] = st
             else:
                 self._record[n] = np.asarray(st.pos, dtype=float).copy()
+        if self._cal != (0.0, 0.0):  # every reported position carries the camera's height error
+            b, g = self._cal
+            for n, st in objs.items():
+                st = copy.copy(st)
+                st.pos = np.asarray(st.pos, dtype=float).copy()
+                st.pos[2] += b + g * (st.pos[0] - CAL_X0)
+                objs[n] = st
         out = copy.copy(obs)
         out.objects = objs
         out.contact_force = None
@@ -133,6 +150,10 @@ class LabTwinEnv:
         self._record: dict[str, np.ndarray] = {}
         self._grip_now = 0.0
         self._k, self._seen_width = 0, None
+        if self.cal_z is not None:
+            rng = np.random.default_rng([int(seed), 0xCA1])
+            (b_lo, b_hi), (g_lo, g_hi) = self.cal_z
+            self._cal = (float(rng.uniform(b_lo, b_hi)), float(rng.uniform(g_lo, g_hi)))
         if self.wrist is not None:
             self.wrist.reset()
         if self.joint_safety is not None:
@@ -194,5 +215,6 @@ def bashful_motion() -> dict:
 def make_env_bashful(task: TaskSpec, **kwargs) -> LabTwinEnv:
     """The lab twin with the new arm's measured gripper (BASHFUL_GRIP), the real runner's wrist
     guard (2026-12-09: the real arm shook at j6 ~3 rad; the sim arm does not), franka-interface's
-    walls, and the runner's motion limits (bashful_motion, 2026-12-10)."""
-    return LabTwinEnv(task, **{**BASHFUL_GRIP, "wrist_guard": True, "franka_walls": True, **bashful_motion(), **kwargs})
+    walls, the runner's motion limits (bashful_motion, 2026-12-10) and the camera's calibration drift (CAL_Z)."""
+    return LabTwinEnv(task, **{**BASHFUL_GRIP, "wrist_guard": True, "franka_walls": True, **bashful_motion(),
+                               "cal_z": CAL_Z, **kwargs})
