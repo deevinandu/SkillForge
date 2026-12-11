@@ -180,3 +180,11 @@ def test_segment_hits_box():
     assert _segment_hits_box([-1, 0, 0], [1, 0, 0], half)  # straight through
     assert not _segment_hits_box([-1, 0.5, 0], [1, 0.5, 0], half)  # passes beside it
     assert not _segment_hits_box([-1, 0, 0], [-0.5, 0, 0], half)  # stops short of it
+
+
+def test_the_new_arm_twin_stops_at_the_lab_wrist_limit():
+    from skillforge.real.lab_twin import make_env_bashful
+    from skillforge.real.safety import lab_limits
+
+    env = make_env_bashful(lab_task())
+    assert env.wrist.j6_max == pytest.approx(lab_limits(0.1).wrist_j6_max) == pytest.approx(2.70)

@@ -424,3 +424,11 @@ Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
   ended a run (trials 6, 9, 10, 11). Domino_4's spot (0.353, 0.133) is reachable only with the wrist at
   its cap when the hand points straight down: approach it tilted AWAY from the base, from farther out, or
   push/roll it outward first; never plan a pose with j6 > 2.6 or j4 < -2.6. Video on the lab PC.
+
+## The lab arm's wrist limit is now j6 2.70 (2026-12-10 22:30, from every real session today)
+The runs that went wrong (domino trials 6, 7, 9, 11) held j6 at 2.70-2.80 for 3-21 s; every run that went
+fine stayed at or below 2.65 (the successful can pyramid: 2.58). The domino skills cap j6 at 2.80 (`J6_RUN`)
+to stay under the old 2.90 guard, and that pinned wrist is what swung, froze and shook the arm. The runner,
+the dry run and both twins now stop at j6 >= 2.70 (`lab_limits().wrist_j6_max`). Plan with j6 <= 2.6; a pose
+that needs more is the wrong approach (come in tilted away from the base, from farther out, or move the
+domino outward first).

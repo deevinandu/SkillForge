@@ -212,7 +212,7 @@ class _Arm:
         self.sleep = sleep
         self.dt = 1.0 / task.control_hz
         self.watchdog = Watchdog(safety.limits.watchdog_periods * self.dt, clock)
-        self.wrist = WristGuard()  # stops the arm before it sends a command into the wrist singularity
+        self.wrist = WristGuard(j6_max=safety.limits.wrist_j6_max)  # stops the arm before the wrist singularity
         self.self_motion = SelfMotionGuard()  # stops the arm swinging its shoulder/elbow with the tool still
         self.stopped: str | None = None  # why the arm was stopped, or None
         self.sample: dict[str, float] = {}

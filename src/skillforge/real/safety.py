@@ -35,6 +35,7 @@ class SafetyLimits:
     force: float = 20.0  # N at the end effector; above this the arm stops
     watchdog_periods: float = 2.0  # control periods without an action before the arm holds
     joint_accel: float | None = None  # rad/s^2 per joint; None = no acceleration limit
+    wrist_j6_max: float = 2.90  # rad: WristGuard stops the arm at j6 >= this (see WristGuard)
 
 
 def lab_limits(speed: float) -> SafetyLimits:
@@ -46,8 +47,9 @@ def lab_limits(speed: float) -> SafetyLimits:
     at 0.2-0.4 rad/s (lag 0.03-0.06 rad, no ringing) and with only a small, settled overshoot at
     0.5 rad/s with an instant start. So: joints at most 0.4 rad/s (also under the bridge's own
     0.5 rad/s clamp, which the can run hit on every step), 1.5 rad/s^2, the hand turning at most
-    0.5 rad/s."""
-    return SafetyLimits(ee_speed=speed, ee_ang_speed=0.5, joint_speed=0.4, joint_accel=1.5)
+    0.5 rad/s. The wrist guard at j6 2.70 rad (WristGuard: the runs that went wrong held j6 at 2.70-2.80,
+    the good ones stayed at or below 2.65)."""
+    return SafetyLimits(ee_speed=speed, ee_ang_speed=0.5, joint_speed=0.4, joint_accel=1.5, wrist_j6_max=2.70)
 
 
 @dataclass(frozen=True)
@@ -152,9 +154,16 @@ class WristGuard:
     the twins scored it a success. Panda model: the arm Jacobian's condition number rises from 9 at
     j6 = 1.6 to ~18 at 3.0 and ~22 at 3.1-3.3.
 
-    `check(q)` returns why the wrist is unsafe, or None: j6 >= `j6_max` (2.90: on the trial-1 recording
-    it stops the arm at step ~170, as the shaking began, the hand 6 cm up), or `flips` j5/j7 jumps of
-    more than `jump` rad in opposite directions, alternating, within `window` steps."""
+    `check(q)` returns why the wrist is unsafe, or None: j6 >= `j6_max`, or `flips` j5/j7 jumps of
+    more than `jump` rad in opposite directions, alternating, within `window` steps.
+
+    Default j6_max 2.90 (trial 1 of 2026-12-09 shook at 2.9-3.05). For the lab arm, `lab_limits` sets
+    2.70, from every real session of 2026-12-10 (bridge log): the runs that went wrong held j6
+    at 2.70-2.80 for 3-21 s (domino trials 6, 7, 9, 11: a slow whole-arm swing, a freeze until
+    franka-interface ended the skill, j1/j3 shaking at 2+ rad/s), while every run that went fine stayed
+    at or below 2.65 (the successful can pyramid: 2.58). The skills had learned to cap j6 at 2.80, just
+    under the old 2.90 (set from trial 1 of 2026-12-09, which shook at 2.9-3.05). At 2.70 the guard
+    stops trial 6 at 116.7 s, before its swing (~121 s), and trial 11 as its shaking began."""
 
     def __init__(self, j6_max: float = 2.90, flips: int = 3, window: int = 10, jump: float = 0.02):
         self.j6_max, self.flips, self.window, self.jump = float(j6_max), int(flips), int(window), float(jump)

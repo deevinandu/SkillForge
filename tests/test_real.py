@@ -880,14 +880,18 @@ def test_a_late_step_is_not_followed_by_a_burst(stub_task):
 
 def test_wrist_guard_flags_j6_near_pi_and_j5_j7_flipping():
     """Real trial 1 on the lab arm (2026-12-09): the arm shook with j6 ~3 rad, j5/j7 flipping."""
-    from skillforge.real.safety import WristGuard
+    from skillforge.real.safety import WristGuard, lab_limits
 
     q = np.array([0.0, 0.0, 0.0, -2.0, 0.0, 2.0, 0.8])
     g = WristGuard()
     assert g.check(q) is None
     assert g.check(q + [0, 0, 0, 0, 0.0, 0.5, 0]) is None  # j6 2.5: fine, a sweep of one joint
     g.reset()
-    assert "j6" in g.check(q + [0, 0, 0, 0, 0, 0.95, 0])  # j6 2.95
+    assert "j6" in g.check(q + [0, 0, 0, 0, 0, 0.95, 0])  # j6 2.95 (the default limit, 2.90)
+    lab = WristGuard(j6_max=lab_limits(0.1).wrist_j6_max)  # the lab arm's measured limit, 2.70
+    assert lab.check(q + [0, 0, 0, 0, 0, 0.65, 0]) is None  # j6 2.65: the highest of the good real runs
+    lab.reset()
+    assert "j6" in lab.check(q + [0, 0, 0, 0, 0, 0.80, 0])  # j6 2.80: where the skills' own cap sat in trials 6-11
     g.reset()
     seq = [q.copy()]
     for k in range(6):  # j5 and j7 flipping against each other at the speed cap
