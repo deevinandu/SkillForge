@@ -66,3 +66,9 @@ of the insert target, and the arm pressed ~15 N down. After the timeout the skil
 closed, until the step budget ran out. Fix in the skill: end the insert on touchdown (the hand stops going down,
 or the can stops moving relative to the table) and release; never hold after a failed stage: open, rise, re-measure.
 seat_lift = 0.010 was tuned for foam fingertips ("the can sits lower in the hand"): re-check it for rigid pads.
+
+## Real trial 4, 2026-12-10 21:11 (0.2.8): SUCCESS, the full pyramid
+All six cans placed and verified, no failed stage, no collision or force stop. What got it there, in order:
+lab motion limits (0.2.5), rigid pads (0.2.6), camera height calibration from the cans' known start height
+(0.2.7), the 17 mm finger gap and an insert that ends on touchdown (0.2.8). It used the whole 2400-step budget,
+so keep it from getting slower; the estimator's auto success call said no while the operator said yes.
