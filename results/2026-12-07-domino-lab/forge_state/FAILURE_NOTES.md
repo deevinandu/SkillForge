@@ -480,3 +480,18 @@ Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
     stale: re-measure from above, do not retry the spot.
   - t 197-215: went to (0.55, -0.23) beside the right-hand shelf, where there is no domino, and closed on nothing:
     a ghost detection near the shelf. Ignore detections within ~4 cm of a shelf, or confirm them twice.
+
+
+## lab PC run D, round 1 (2026-12-11 00:12-01:15, from the wrist-fixed seed): 0/50, rejected; code in skills/lab_cell_tilt_D1.py
+## franka_rebuild_fallen_dominoes_lab 0.1.1 (from 0.1.0 at 0%)
+Change: Version 0.1.1 fixes two motion failures found with probes (PROBE_STAND plus a new SIDEMISS/NOREACH dump). (1) Side relay: in 4 of 10 dev seeds (100003, 100005, 100008, 100009) the length-pinch relay of a narrow-side domino closed 7-26 cm away from it, in mid-air, with j6 at its 2.60 cap and j4 at -3.0. Fix: `_relay` now re-chooses the pinch's finger direction from the arm's current posture (`RELAY_FLIP`), allows 0.5 rad tilts (`SIDE_TILTS`) so the hand can lean toward the base, and never closes when the hand stalled short (`ARRIVE_GUARD`).
+(2) Stand carry: in 4 of 10 seeds the carry of a staged domino reached the hover with the right approach axis but twisted 0.88 rad about it, with j7 pinned at 2.85. Fix: `_carry_flip` picks the pinch variant by following the whole pick→lift→carry IK chai
+Why it still fails / next: The remaining 28/30 dev failures are almost all `collision`, and the probes show three different causes. First, a side-lying domino right next to the base (domino_4 at x 0.334 in 100003) still cannot be reached in the `_relay` length pinch even with a 0.5 rad lean (NOREACH probe: j6 2.60 at its cap, j4 -2.91), so its retries end in link6-shelf_2. Second, early fingertip-table hits in the tilted relay or stand pinch: 100001 at step 134 (pre-existing), 100006 at step 618 and 100008 at step 260 (both new with this version, probably the flipped relay pinch putting the lower pad corner down). Third, in 100002 the side relay's length pinch closes to 1 mm with the hand right over a domino the twin reports at z 0.024 (SIDEMISS probe); I could not explain that height for a side-lying domino. After the joint-space carry, failures move later, to link6-shelf_2 (100004, 100005) during a later domino or the retries, which only the dev_eval tags show, not a probe. Next attempt: push dominoes at x < 0.36 outward with the closed gripper before any pinch; check the lowest pad corner (tcp z − pad half-width·sin(tilt)) against the table for every relay hand, including the flipped one; and log the phase at each shelf_2 contact.
+Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
+
+
+- Real trial 13 (0.1.8 + the length-hold perception fix, seed 20, 2026-12-11 01:32; stopped by the lab PC at
+  ~60 s): the same start as trial 12. With j6 held at 2.60 and j4 at -3.00 the hand could not get down to
+  domino_4 (x 0.36, y 0.11): it closed 10 cm above it, then near the base at (0.29, -0.05) 12 cm up, then
+  went back and forth between the two. Run D's round 1 code (lab_cell_tilt_D1.py: ARRIVE_GUARD, RELAY_FLIP,
+  0.5 rad tilts toward the base) targets exactly this but was not yet run on the arm. Video on the lab PC.
