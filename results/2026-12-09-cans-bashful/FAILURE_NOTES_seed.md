@@ -58,3 +58,11 @@ Session runs/real/20261210-162758-hw-franka_stack_can_pyramid_bashful (62 s, 124
 cyl_1, cyl_2 and cyl_3 were picked from the front start row and set at (0.440, 0.08), (0.498, 0.08), (0.558, 0.08), within 2 mm of their spots. The operator says they were grasped PRECARIOUSLY, held near the edge rather than securely, so the bottom row held, but by a small margin.
 The 4th pick, cyl_4 (back row, x 0.327 y -0.162, nearest the base, where 0.2.5 pitches the hand most toward the base), came down to z 0.061, the same grasp height as the three good picks. The end-effector force went -9 -> -16 -> -23 N straight down within 0.2 s: the fingers landed on the can's rim/top instead of around it, and the runner's 20 N force stop ended the trial.
 Next: center the grasp on the can, using a smaller pitch (or a different approach) for cans near the base; check that both fingers clear the can's rim on the way down at the pitched angle, and that the can sits deep and centered between the fingers before lifting.
+
+## Real trial 3, 2026-12-10 19:24 (0.2.6, the rigid-tip repair)
+Bottom row built perfectly (operator), grasps solid, no collision, no rim contact. On cyl_3 the insert timed
+out (`failed:timeout:insert`, 200 steps): the can was already on the table but the hand never got within 2 mm
+of the insert target, and the arm pressed ~15 N down. After the timeout the skill held the can there, gripper
+closed, until the step budget ran out. Fix in the skill: end the insert on touchdown (the hand stops going down,
+or the can stops moving relative to the table) and release; never hold after a failed stage: open, rise, re-measure.
+seat_lift = 0.010 was tuned for foam fingertips ("the can sits lower in the hand"): re-check it for rigid pads.
