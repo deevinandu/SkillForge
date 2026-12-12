@@ -845,6 +845,15 @@ class DominoTablePerception(TablePerception):
         candidates: dict[str, np.ndarray] = {}
         for n, d in named.items():
             p, q = np.array([d.xy[0], d.xy[1], d.z]), np.asarray(d.quat, float)
+            if n in self.booked:
+                # booked where the hand let go, not measured: the first clear view replaces it, height and
+                # pose too. Real trial 19 (2026-12-11): domino_4, relayed flat at a staging spot, kept its
+                # booked centre 22 mm up (lying flat it is 8 mm) because lying records only took the
+                # camera's angle; the skill closed on air above it twice. (Cans: TablePerception._apply.)
+                self.pos[n], self.quat[n] = p, q
+                self.booked.discard(n)
+                self.events.append(f"perception:settled:{n}")
+                continue
             rec_q = self.quat.get(n, yaw_quat(0.0))
             rec_t = tilt_of(rec_q)
             # x/y only: a released domino's booked height is a few mm off (it drops from the fingers)

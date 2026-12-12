@@ -1,0 +1,61 @@
+== 1. control PC
+franka-interface is ready
+== 2. skill
+skill results/2026-12-07-domino-lab/skills/lab_cell_A5_hwfix2.py:Scratch (version 0.4.4.hw)
+version 0.4.4.hw is already registered for franka_rebuild_fallen_dominoes_lab
+== 3. approval
+Approve franka_rebuild_fallen_dominoes_lab@0.4.4.hw for the real arm as 'malavikm'? [y/N] approved franka_rebuild_fallen_dominoes_lab@0.4.4.hw for hardware by malavikm (code b2a414843321)
+== 4. dry run (sim, the arm's safety layer), seeds 0-2
+seed 0: ik_failure in 1117 steps, safety: ['safety:ee_speed', 'safety:joint_accel', 'safety:joint_speed', 'safety:self_motion']
+seed 1: ik_failure in 1300 steps, safety: ['safety:ee_speed', 'safety:joint_accel', 'safety:joint_speed', 'safety:self_motion']
+seed 2: ik_failure in 2838 steps, safety: ['safety:ee_speed', 'safety:joint_accel', 'safety:joint_speed', 'safety:self_motion']
+scratch@0.4.4.hw on franka_rebuild_fallen_dominoes_lab: 0/3 = 0% (95% CI 0%-56%); failures: ik_failure=3
+wrote /home/student/Echo_Project/SkillForge/runs/real/20261211-222437-dry-franka_rebuild_fallen_dominoes_lab
+== 5. real trial, seed 26, speed 0.05 m/s
+REAL ARM. Arm blue, table clear except the task's objects, someone at the e-stop? [y/N] Homing the arm (frankapy reset_arm.py) ...
+WARNING:root:autolab_core not installed as catkin package, RigidTransform ros methods will be unavailable
+Starting robot
+Reset with joints
+Opening Grippers
+arm at frankapy home (max joint error 0.0006 rad)
+Homing the gripper (franka_gripper homing) ...
+gripper open 81.3 mm
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/student/Echo_Project/SkillForge/src/skillforge/real/__main__.py", line 5, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/student/Echo_Project/SkillForge/src/skillforge/real/cli.py", line 405, in main
+    a.fn(a)
+  File "/home/student/Echo_Project/SkillForge/src/skillforge/real/cli.py", line 104, in cmd_run
+    run_session(env, load_skill(src), task, _seeds(a.seeds), TerminalLabeller(), out, mode="hardware",
+  File "/home/student/Echo_Project/SkillForge/src/skillforge/real/runner.py", line 462, in run_session
+    ep, trial = run_trial(env, skill, task, int(seed), labeller, out, judge=judge, critic=critic)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/student/Echo_Project/SkillForge/src/skillforge/real/runner.py", line 353, in run_trial
+    obs = env.reset(seed)
+          ^^^^^^^^^^^^^^^
+  File "/home/student/Echo_Project/SkillForge/src/skillforge/real/core.py", line 451, in reset
+    obs = self._env.reset(seed)
+          ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/student/Echo_Project/SkillForge/src/skillforge/perception/env.py", line 78, in reset
+    obs = self.inner.reset(seed)
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/student/Echo_Project/SkillForge/src/skillforge/real/core.py", line 249, in reset
+    self.operator.place(seed, self.targets, self.measure)
+  File "/home/student/Echo_Project/SkillForge/src/skillforge/real/runner.py", line 200, in place
+    self.show(seed, targets)
+  File "/home/student/Echo_Project/SkillForge/src/skillforge/real/lab.py", line 51, in __call__
+    frame = self.frames.capture(CAMERA)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/student/Echo_Project/SkillForge/src/skillforge/real/realsense.py", line 183, in capture
+    s = self._stream(camera)
+        ^^^^^^^^^^^^^^^^^^^^
+  File "/home/student/Echo_Project/SkillForge/src/skillforge/real/realsense.py", line 172, in _stream
+    pipeline.wait_for_frames(cam.timeout_ms)
+RuntimeError: Frame didn't arrive within 1000
+lab_cell_A5_hwfix2@0.4.4.hw approved for hardware by malavikm at 2026-12-12T03:24:36+00:00
+tool speed limit 0.05 m/s; a person must be at the e-stop. Placement picture: /home/student/Echo_Project/SkillForge/runs/real/20261211-222616-hw-franka_rebuild_fallen_dominoes_lab/placement.png
+seed 26: place 'domino_1' at x=0.335 y=-0.121 m, LYING FLAT (big face down), long side pointing +26 deg (0 = straight away from the robot, +90 = to the robot's left)
+stopping bridge (1302456)

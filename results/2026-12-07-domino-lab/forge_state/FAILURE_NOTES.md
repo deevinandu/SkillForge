@@ -495,3 +495,52 @@ Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
   domino_4 (x 0.36, y 0.11): it closed 10 cm above it, then near the base at (0.29, -0.05) 12 cm up, then
   went back and forth between the two. Run D's round 1 code (lab_cell_tilt_D1.py: ARRIVE_GUARD, RELAY_FLIP,
   0.5 rad tilts toward the base) targets exactly this but was not yet run on the arm. Video on the lab PC.
+
+
+## Real trials 14-17 on the lab arm (lab_cell_night_A5_r2 = 0.4.2.A, 14/50 lab twin), 2026-12-11
+FOCUS FOR THIS RUN: fix what the real arm showed below, starting from lab_cell_night_A5_r2 (keep TIP_FALLBACK,
+ARRIVE_GUARD, JHOVER: they work on the arm). Measured on hardware; videos on the lab PC.
+- What works on the arm: D4 near the base (0.36, 0.11) is freed by the tip fallback and carried to ~(0.34, 0.0)
+  (trials 14, 17). Stands at spots 2 and 3 work: trial 14 stood one domino at (0.474, 0.008); trial 15 stood one at
+  (0.512, 0.003) (spot 3) and one at (0.476, 0.0) (spot 2). The wrist stayed at j6 <= 2.60 throughout.
+- 1. JOINT 4 LIMIT (trial 17, seed 20, ended at 51 s): after moving D4 to (0.33, 0.0) the skill went back toward the
+  base at (0.329, 0.057, 0.154) and the real arm's controller ENDED THE SKILL (BridgeError robot_ended_skill) at
+  j4 -2.99, j6 2.60. Earlier trials also died near j4 -3.0. Never command j4 below about -2.90 (the real arm
+  stops before the URDF limit -3.07): choose another pose / IK branch, or leave a domino that needs it for later.
+- 2. PHANTOM RECORDS / GHOSTS (trials 12, 14, 15): the skill grasps where the camera record says a domino is
+  when nothing is there. Trial 14: ~2 minutes (175-290 s) of grasp/release at (0.577, -0.03), finger reading 0 mm
+  (empty), domino_3's record stuck there; nothing was ever at that spot. Trial 15: the arm went to (0.43, -0.25)
+  beside the right-hand shelf (ghost), operator e-stopped. Trial 12: (0.55, -0.23) beside the shelf. A close that
+  reads ~0 mm where a record says a domino is means the record is wrong: re-observe with the hand clear of the
+  view, drop it, do not retry the same spot. Ignore detections within ~4 cm of a shelf unless seen twice.
+- 3. HAND OPENS IN THE AIR (trial 16, seed 28, all flat): held a domino over spot 4 at (0.536, 0.0, 0.12) with
+  j6 pinned at 2.60 for ~25 s, could not get down to place it, then opened 13 cm up and dropped it. Never open
+  above ~3 cm: if the place pose is unreachable, set it down where you are or at a reachable staging spot.
+- 4. A deliberate posture change after a stand (joints 1-4 turning ~1 rad with the tool still) scores ~1.85 on
+  the self-motion guard; the twin's guard trips at 1.8. Prefer posture changes with the hand moving, or slower.
+- 5. STOP-GO JERKING (trial 18, seed 20, 2026-12-11 18:47, operator e-stopped at ~62 s): two descents to domino_4
+  near the base (0.37, 0.10, z 0.034-0.039) with the hand open, no close; then over (0.388, 0.023, 0.118) the
+  joint COMMAND alternated between two postures for the same hover, e.g. [0.002,-0.019,-0.083,-2.659,0.747,2.391,
+  -1.600] and [0.025,0.042,-0.096,-2.652,0.800,2.429,-1.656], each jump ~0.05 rad in under 0.5 s, with 1-10 s
+  holds between (44-46 s: sign flips on all joints). The arm jerked back and forth. Control cadence was steady
+  (20 Hz); this is the skill re-planning between two IK solutions. Once a posture is chosen for a hover, keep it:
+  do not re-solve from scratch every step or flip branches while the target is unchanged.
+## franka_rebuild_fallen_dominoes_lab 0.1.1 (from 0.1.0 at 28%)
+Change: This round did not improve the skill: only `version` changed to "0.1.1", so the behaviour is identical to lab_cell_night_A5_r2@0.1.0.
+I tried two single-parameter changes aimed at the collision and grasp_slip chains: the j4 planning lower limit from -3.00 to -2.90 (the real-arm trial 17 stop), and HOLD_OFF from 0.016 to 0.012 (a deeper pinch).
+On 30 dev seeds the baseline scored 7/30 (23%), the j4 change 4/30 (13%) and the HOLD_OFF change 3/30 (10%). Both were worse or within noise, so I reverted them.
+I did not find a root cause for the dominant failures, which are `collision` (22 of 30 dev seeds).
+Results are single dev runs with roughly ±8 points of noise.
+Why it still fails / next: The remaining failures are mostly `collision` tags (22/30 dev, 34/50 gate), and the last tag is usually the end of a grasp_slip / grasp_miss retry chain on domino_2, domino_3 or domino_4, so it is not the cause. Typical last contacts are right_finger-table, hand-domino, and link4/5/6/7 against shelf_2, shelf_3 or shelf_left, as the dev event lists show. Seed 100008 fails at step 254 with left_finger-table in the first approach, before any grasp, which points at the first pick pose and not at the carry. Lowering the j4 limit to -2.90 and a deeper pinch (HOLD_OFF 0.012) both lowered dev success (4/30 and 3/30 against 7/30), so neither is the cause. The next attempt should log the phase and fingertip height at each finger-table force stop (seed 100008 first), then fix the first slip at its source, ahead of the later retry collisions.
+Gate: REJECTED (no significant gain vs 0.1.0: +0/-0 p=1 (alpha 0.1))
+
+- 6. RELEASED DOMINO NEVER RE-MEASURED (trial 19): after the relay, domino_4's record kept the hand's release height
+  (22 mm; flat it is 8 mm) and the re-grasp closed above it twice. Fixed in DominoTablePerception (perception:settled).
+- 7. SPOT 4 WORKS (trials 21-23, 25, seed 26): pick end to end near the base, stage at (0.39, 0), re-grip across the
+  width (reading ~7.8), carry, stand on spot 4 (trial 22: 0.543, 0.002). Then leaving it, j1 and j3 turned against each
+  other at the 0.4 rad/s cap and the real arm shuddered (measured j1 -2.1..+0.9 rad/s). The real arm now caps joints at
+  0.25 rad/s (trial 20 did the same motion at 0.19-0.26 smoothly; trial 25 ran 6 min with no shudder).
+- 8. OPEN FINGERS KNOCK A STANDING NEIGHBOUR (trial 25): re-gripping a domino lying at spot 3 with the fingers open
+  ~97 mm knocked domino_4 off spot 4 (34 mm away). Near a standing domino open only part way (skills/lab_cell_A5_hwfix3.py).
+- 9. JOINT 5 HELD (trials 23, 24): j5 stayed at -0.01 / 0.20 rad for ~30 s while commanded 0.7 / -0.69 (others within
+  0.03 rad), folded near the base (j4 -2.75); audible; no cable snag; then recovered. Cause unknown.

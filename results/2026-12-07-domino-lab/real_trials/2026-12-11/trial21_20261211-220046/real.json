@@ -1,0 +1,420 @@
+{
+  "mode": "hardware",
+  "task_id": "franka_rebuild_fallen_dominoes_lab",
+  "skill": "scratch",
+  "skill_version": "0.4.3.hw",
+  "limits": {
+    "ee_speed": 0.05,
+    "ee_ang_speed": 0.5,
+    "joint_speed": 0.4,
+    "force": 20.0,
+    "watchdog_periods": 2.0,
+    "joint_accel": 1.5,
+    "wrist_j6_max": 2.7,
+    "self_motion_ratio": Infinity,
+    "jerk_max": 6.0
+  },
+  "workspace": {
+    "lo": [
+      0.22999999999999995,
+      -0.28300000000000003,
+      0.005
+    ],
+    "hi": [
+      0.7128,
+      0.31000000000000005,
+      0.6
+    ]
+  },
+  "aborted_seeds": [],
+  "auto_vs_label": {
+    "n": 1,
+    "agree": 1,
+    "auto_only": 0,
+    "label_only": 0,
+    "rate": 1.0,
+    "ci95": [
+      0.20654329147389294,
+      1.0
+    ]
+  },
+  "trials": [
+    {
+      "seed": 26,
+      "label_success": false,
+      "label_source": "operator",
+      "label_failure": "terminated",
+      "note": "",
+      "auto_success": false,
+      "vlm_success": null,
+      "n_steps": 1733,
+      "stopped": "jerk",
+      "safety_events": [
+        [
+          1,
+          "safety:watchdog"
+        ],
+        [
+          3,
+          "safety:watchdog"
+        ],
+        [
+          3,
+          "safety:joint_speed"
+        ],
+        [
+          3,
+          "safety:joint_accel"
+        ],
+        [
+          5,
+          "safety:ee_speed"
+        ],
+        [
+          85,
+          "safety:watchdog"
+        ],
+        [
+          165,
+          "safety:ee_speed"
+        ],
+        [
+          172,
+          "safety:ee_speed"
+        ],
+        [
+          175,
+          "safety:joint_speed"
+        ],
+        [
+          175,
+          "safety:joint_accel"
+        ],
+        [
+          175,
+          "safety:ee_speed"
+        ],
+        [
+          216,
+          "safety:ee_speed"
+        ],
+        [
+          259,
+          "safety:joint_speed"
+        ],
+        [
+          259,
+          "safety:joint_accel"
+        ],
+        [
+          298,
+          "safety:joint_speed"
+        ],
+        [
+          298,
+          "safety:joint_accel"
+        ],
+        [
+          299,
+          "safety:ee_speed"
+        ],
+        [
+          346,
+          "safety:joint_speed"
+        ],
+        [
+          646,
+          "safety:joint_speed"
+        ],
+        [
+          647,
+          "safety:ee_speed"
+        ],
+        [
+          653,
+          "safety:ee_speed"
+        ],
+        [
+          661,
+          "safety:ee_speed"
+        ],
+        [
+          692,
+          "safety:joint_accel"
+        ],
+        [
+          721,
+          "safety:joint_speed"
+        ],
+        [
+          721,
+          "safety:joint_accel"
+        ],
+        [
+          721,
+          "safety:ee_speed"
+        ],
+        [
+          741,
+          "safety:joint_speed"
+        ],
+        [
+          741,
+          "safety:ee_speed"
+        ],
+        [
+          761,
+          "safety:watchdog"
+        ],
+        [
+          793,
+          "safety:ee_speed"
+        ],
+        [
+          794,
+          "safety:joint_speed"
+        ],
+        [
+          855,
+          "safety:watchdog"
+        ],
+        [
+          855,
+          "safety:joint_speed"
+        ],
+        [
+          855,
+          "safety:joint_accel"
+        ],
+        [
+          1039,
+          "safety:joint_accel"
+        ],
+        [
+          1049,
+          "safety:joint_speed"
+        ],
+        [
+          1049,
+          "safety:joint_accel"
+        ],
+        [
+          1050,
+          "safety:ee_speed"
+        ],
+        [
+          1113,
+          "safety:joint_speed"
+        ],
+        [
+          1113,
+          "safety:joint_accel"
+        ],
+        [
+          1169,
+          "safety:joint_speed"
+        ],
+        [
+          1169,
+          "safety:joint_accel"
+        ],
+        [
+          1170,
+          "safety:ee_speed"
+        ],
+        [
+          1213,
+          "safety:joint_speed"
+        ],
+        [
+          1238,
+          "safety:joint_accel"
+        ],
+        [
+          1242,
+          "safety:ee_speed"
+        ],
+        [
+          1343,
+          "safety:joint_accel"
+        ],
+        [
+          1344,
+          "safety:ee_speed"
+        ],
+        [
+          1392,
+          "safety:ee_speed"
+        ],
+        [
+          1398,
+          "safety:ee_speed"
+        ],
+        [
+          1400,
+          "safety:joint_speed"
+        ],
+        [
+          1454,
+          "safety:ee_speed"
+        ],
+        [
+          1455,
+          "safety:joint_speed"
+        ],
+        [
+          1461,
+          "safety:ee_speed"
+        ],
+        [
+          1464,
+          "safety:ee_speed"
+        ],
+        [
+          1490,
+          "safety:joint_accel"
+        ],
+        [
+          1497,
+          "safety:joint_accel"
+        ],
+        [
+          1500,
+          "safety:joint_accel"
+        ],
+        [
+          1502,
+          "safety:joint_accel"
+        ],
+        [
+          1544,
+          "safety:joint_speed"
+        ],
+        [
+          1544,
+          "safety:joint_accel"
+        ],
+        [
+          1545,
+          "safety:ee_speed"
+        ],
+        [
+          1574,
+          "safety:joint_speed"
+        ],
+        [
+          1587,
+          "safety:joint_speed"
+        ],
+        [
+          1683,
+          "safety:joint_accel"
+        ],
+        [
+          1688,
+          "safety:joint_accel"
+        ],
+        [
+          1690,
+          "safety:ee_speed"
+        ],
+        [
+          1707,
+          "safety:joint_accel"
+        ],
+        [
+          1715,
+          "safety:watchdog"
+        ],
+        [
+          1732,
+          "safety:joint_accel"
+        ],
+        [
+          1733,
+          "safety:jerk"
+        ]
+      ],
+      "targets": {
+        "domino_1": {
+          "pos": [
+            0.3350956805969104,
+            -0.1213198141885274,
+            0.0081
+          ],
+          "quat": [
+            0.689097714182815,
+            0.1585696702021528,
+            -0.689097714182815,
+            0.1585696702021528
+          ],
+          "yaw_offset": 0.4523495633798813
+        },
+        "domino_2": {
+          "pos": [
+            0.4857404475335389,
+            -0.10993715871377606,
+            0.0081
+          ],
+          "quat": [
+            0.4688042685848051,
+            0.5293605177538895,
+            -0.4688042685848051,
+            0.5293605177538895
+          ],
+          "yaw_offset": 1.6919829686674466
+        },
+        "domino_3": {
+          "pos": [
+            0.47165815675537787,
+            0.12130747186231085,
+            0.0081
+          ],
+          "quat": [
+            0.43804952704246036,
+            0.5550789239899826,
+            -0.43804952704246036,
+            0.5550789239899826
+          ],
+          "yaw_offset": 1.805392714108224
+        },
+        "domino_4": {
+          "pos": [
+            0.3933315827444859,
+            0.1866257243274767,
+            0.0128
+          ],
+          "quat": [
+            0.415288234075843,
+            0.415288234075843,
+            -0.5723073323295517,
+            -0.5723073323295517
+          ],
+          "yaw_offset": -1.8861394892014536
+        }
+      },
+      "measured": {
+        "domino_1.placed_dx": -0.008845168884232701,
+        "domino_1.placed_dy": 0.057461656727438803,
+        "domino_1.place_error": 0.016105313673317172,
+        "domino_1.placed_dyaw": 0.24497866312686423,
+        "domino_2.placed_dx": 0.04242580702939719,
+        "domino_2.placed_dy": 0.07349278047327597,
+        "domino_2.place_error": 0.01703425091786851,
+        "domino_2.placed_dyaw": -1.5707963267948966,
+        "domino_3.placed_dx": 0.14537254640469366,
+        "domino_3.placed_dy": -0.06950850475814165,
+        "domino_3.place_error": 0.03540685554634958,
+        "domino_3.placed_dyaw": -1.5707963267948966,
+        "domino_4.placed_dx": -0.10713641139631391,
+        "domino_4.placed_dy": -0.026451494558803412,
+        "domino_4.place_error": 0.05226625066934389,
+        "domino_4.placed_dyaw": -1.9198621771937627
+      },
+      "arrays": "arrays/episode_26.npz",
+      "video": "video/episode_26.gif",
+      "critic": []
+    }
+  ],
+  "created_at": "2026-12-12T03:03:26+00:00"
+}

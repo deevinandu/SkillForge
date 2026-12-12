@@ -1,0 +1,31 @@
+== 1. control PC
+franka-interface is ready
+== 2. skill
+skill results/2026-12-07-domino-lab/skills/lab_cell_A5_hwfix.py:Scratch (version 0.4.3.hw)
+version 0.4.3.hw is already registered for franka_rebuild_fallen_dominoes_lab
+== 3. approval
+Approve franka_rebuild_fallen_dominoes_lab@0.4.3.hw for the real arm as 'malavikm'? [y/N] approved franka_rebuild_fallen_dominoes_lab@0.4.3.hw for hardware by malavikm (code 6d0451729a8e)
+== 4. dry run (sim, the arm's safety layer), seeds 0-2
+seed 0: ik_failure in 1059 steps, safety: ['safety:ee_speed', 'safety:joint_accel', 'safety:joint_speed', 'safety:self_motion']
+seed 1: ik_failure in 1235 steps, safety: ['safety:ee_speed', 'safety:joint_accel', 'safety:joint_speed', 'safety:self_motion']
+seed 2: ik_failure in 1304 steps, safety: ['safety:ee_speed', 'safety:joint_accel', 'safety:joint_speed', 'safety:self_motion']
+scratch@0.4.3.hw on franka_rebuild_fallen_dominoes_lab: 0/3 = 0% (95% CI 0%-56%); failures: ik_failure=3
+wrote /home/student/Echo_Project/SkillForge/runs/real/20261211-213942-dry-franka_rebuild_fallen_dominoes_lab
+== 5. real trial, seed 26, speed 0.05 m/s
+REAL ARM. Arm blue, table clear except the task's objects, someone at the e-stop? [y/N] Homing the arm (frankapy reset_arm.py) ...
+WARNING:root:autolab_core not installed as catkin package, RigidTransform ros methods will be unavailable
+Starting robot
+Reset with joints
+Opening Grippers
+arm at frankapy home (max joint error 0.0004 rad)
+Homing the gripper (franka_gripper homing) ...
+gripper open 81.3 mm
+lab_cell_A5_hwfix@0.4.3.hw approved for hardware by malavikm at 2026-12-12T02:39:41+00:00
+tool speed limit 0.05 m/s; a person must be at the e-stop. Placement picture: /home/student/Echo_Project/SkillForge/runs/real/20261211-215037-hw-franka_rebuild_fallen_dominoes_lab/placement.png
+seed 26: place 'domino_1' at x=0.335 y=-0.121 m, LYING FLAT (big face down), long side pointing +26 deg (0 = straight away from the robot, +90 = to the robot's left)
+Enter when placed, f to accept as is, a to abort: seed 26: place 'domino_2' at x=0.486 y=-0.110 m, LYING FLAT (big face down), long side pointing -83 deg (0 = straight away from the robot, +90 = to the robot's left)
+Enter when placed, f to accept as is, a to abort: seed 26: place 'domino_3' at x=0.472 y=0.121 m, LYING FLAT (big face down), long side pointing -77 deg (0 = straight away from the robot, +90 = to the robot's left)
+Enter when placed, f to accept as is, a to abort: seed 26: place 'domino_4' at x=0.393 y=0.187 m, LYING ON ITS NARROW SIDE, long side pointing -18 deg (0 = straight away from the robot, +90 = to the robot's left)
+Enter when placed, f to accept as is, a to abort: estimator says: no success
+did it succeed? [y/n] failure tags: timeout, grasp_miss, grasp_slip, collision, object_dropped, wrong_placement, ik_failure, exception, terminated, sim_artifact, unrecovered_disturbance, other
+failure tag: note (optional): 

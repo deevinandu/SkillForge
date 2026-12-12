@@ -1,0 +1,611 @@
+{
+  "mode": "hardware",
+  "task_id": "franka_rebuild_fallen_dominoes_lab",
+  "skill": "scratch",
+  "skill_version": "0.4.2.A",
+  "limits": {
+    "ee_speed": 0.05,
+    "ee_ang_speed": 0.5,
+    "joint_speed": 0.4,
+    "force": 20.0,
+    "watchdog_periods": 2.0,
+    "joint_accel": 1.5,
+    "wrist_j6_max": 2.7,
+    "self_motion_ratio": 1.95
+  },
+  "workspace": {
+    "lo": [
+      0.22999999999999995,
+      -0.28300000000000003,
+      0.005
+    ],
+    "hi": [
+      0.7128,
+      0.31000000000000005,
+      0.6
+    ]
+  },
+  "aborted_seeds": [],
+  "auto_vs_label": {
+    "n": 1,
+    "agree": 1,
+    "auto_only": 0,
+    "label_only": 0,
+    "rate": 1.0,
+    "ci95": [
+      0.20654329147389294,
+      1.0
+    ]
+  },
+  "trials": [
+    {
+      "seed": 28,
+      "label_success": false,
+      "label_source": "operator",
+      "label_failure": "terminated",
+      "note": "",
+      "auto_success": false,
+      "vlm_success": null,
+      "n_steps": 3260,
+      "stopped": "exception:BridgeError",
+      "safety_events": [
+        [
+          1,
+          "safety:watchdog"
+        ],
+        [
+          3,
+          "safety:watchdog"
+        ],
+        [
+          3,
+          "safety:joint_speed"
+        ],
+        [
+          3,
+          "safety:joint_accel"
+        ],
+        [
+          4,
+          "safety:ee_speed"
+        ],
+        [
+          154,
+          "safety:ee_speed"
+        ],
+        [
+          161,
+          "safety:ee_speed"
+        ],
+        [
+          222,
+          "safety:joint_accel"
+        ],
+        [
+          273,
+          "safety:joint_speed"
+        ],
+        [
+          273,
+          "safety:joint_accel"
+        ],
+        [
+          274,
+          "safety:ee_speed"
+        ],
+        [
+          285,
+          "safety:joint_speed"
+        ],
+        [
+          287,
+          "safety:joint_speed"
+        ],
+        [
+          293,
+          "safety:joint_speed"
+        ],
+        [
+          308,
+          "safety:joint_speed"
+        ],
+        [
+          321,
+          "safety:joint_speed"
+        ],
+        [
+          415,
+          "safety:joint_speed"
+        ],
+        [
+          415,
+          "safety:joint_accel"
+        ],
+        [
+          417,
+          "safety:ee_speed"
+        ],
+        [
+          429,
+          "safety:ee_speed"
+        ],
+        [
+          434,
+          "safety:ee_speed"
+        ],
+        [
+          465,
+          "safety:joint_speed"
+        ],
+        [
+          465,
+          "safety:joint_accel"
+        ],
+        [
+          509,
+          "safety:joint_speed"
+        ],
+        [
+          509,
+          "safety:joint_accel"
+        ],
+        [
+          510,
+          "safety:ee_speed"
+        ],
+        [
+          603,
+          "safety:joint_speed"
+        ],
+        [
+          606,
+          "safety:ee_speed"
+        ],
+        [
+          643,
+          "safety:watchdog"
+        ],
+        [
+          643,
+          "safety:joint_accel"
+        ],
+        [
+          644,
+          "safety:joint_speed"
+        ],
+        [
+          724,
+          "safety:joint_accel"
+        ],
+        [
+          729,
+          "safety:joint_accel"
+        ],
+        [
+          734,
+          "safety:joint_speed"
+        ],
+        [
+          734,
+          "safety:joint_accel"
+        ],
+        [
+          735,
+          "safety:ee_speed"
+        ],
+        [
+          798,
+          "safety:joint_accel"
+        ],
+        [
+          799,
+          "safety:joint_speed"
+        ],
+        [
+          822,
+          "safety:joint_accel"
+        ],
+        [
+          842,
+          "safety:joint_accel"
+        ],
+        [
+          852,
+          "safety:joint_speed"
+        ],
+        [
+          852,
+          "safety:joint_accel"
+        ],
+        [
+          853,
+          "safety:ee_speed"
+        ],
+        [
+          896,
+          "safety:joint_speed"
+        ],
+        [
+          928,
+          "safety:ee_speed"
+        ],
+        [
+          933,
+          "safety:ee_speed"
+        ],
+        [
+          937,
+          "safety:ee_speed"
+        ],
+        [
+          941,
+          "safety:ee_speed"
+        ],
+        [
+          944,
+          "safety:ee_speed"
+        ],
+        [
+          948,
+          "safety:ee_speed"
+        ],
+        [
+          956,
+          "safety:ee_speed"
+        ],
+        [
+          961,
+          "safety:ee_speed"
+        ],
+        [
+          1396,
+          "safety:joint_accel"
+        ],
+        [
+          1439,
+          "safety:joint_speed"
+        ],
+        [
+          1439,
+          "safety:joint_accel"
+        ],
+        [
+          1440,
+          "safety:ee_speed"
+        ],
+        [
+          1494,
+          "safety:ee_speed"
+        ],
+        [
+          1532,
+          "safety:watchdog"
+        ],
+        [
+          1532,
+          "safety:joint_speed"
+        ],
+        [
+          1532,
+          "safety:joint_accel"
+        ],
+        [
+          1532,
+          "safety:ee_speed"
+        ],
+        [
+          1722,
+          "safety:joint_accel"
+        ],
+        [
+          1729,
+          "safety:joint_accel"
+        ],
+        [
+          1802,
+          "safety:joint_speed"
+        ],
+        [
+          1802,
+          "safety:joint_accel"
+        ],
+        [
+          1803,
+          "safety:ee_speed"
+        ],
+        [
+          1842,
+          "safety:joint_accel"
+        ],
+        [
+          1862,
+          "safety:joint_speed"
+        ],
+        [
+          1862,
+          "safety:joint_accel"
+        ],
+        [
+          1862,
+          "safety:ee_speed"
+        ],
+        [
+          1884,
+          "safety:ee_speed"
+        ],
+        [
+          1922,
+          "safety:joint_accel"
+        ],
+        [
+          2000,
+          "safety:joint_speed"
+        ],
+        [
+          2000,
+          "safety:joint_accel"
+        ],
+        [
+          2003,
+          "safety:ee_speed"
+        ],
+        [
+          2009,
+          "safety:joint_speed"
+        ],
+        [
+          2009,
+          "safety:joint_accel"
+        ],
+        [
+          2009,
+          "safety:ee_speed"
+        ],
+        [
+          2020,
+          "safety:joint_speed"
+        ],
+        [
+          2053,
+          "safety:watchdog"
+        ],
+        [
+          2159,
+          "safety:joint_speed"
+        ],
+        [
+          2159,
+          "safety:joint_accel"
+        ],
+        [
+          2159,
+          "safety:ee_speed"
+        ],
+        [
+          2187,
+          "safety:joint_speed"
+        ],
+        [
+          2187,
+          "safety:joint_accel"
+        ],
+        [
+          2190,
+          "safety:ee_speed"
+        ],
+        [
+          2227,
+          "safety:watchdog"
+        ],
+        [
+          2227,
+          "safety:joint_speed"
+        ],
+        [
+          2227,
+          "safety:joint_accel"
+        ],
+        [
+          2227,
+          "safety:ee_speed"
+        ],
+        [
+          2309,
+          "safety:watchdog"
+        ],
+        [
+          2397,
+          "safety:joint_speed"
+        ],
+        [
+          2397,
+          "safety:joint_accel"
+        ],
+        [
+          2397,
+          "safety:ee_speed"
+        ],
+        [
+          2454,
+          "safety:joint_accel"
+        ],
+        [
+          2667,
+          "safety:joint_speed"
+        ],
+        [
+          2667,
+          "safety:joint_accel"
+        ],
+        [
+          2668,
+          "safety:ee_speed"
+        ],
+        [
+          2703,
+          "safety:joint_speed"
+        ],
+        [
+          2727,
+          "safety:joint_speed"
+        ],
+        [
+          2740,
+          "safety:joint_speed"
+        ],
+        [
+          2887,
+          "safety:joint_accel"
+        ],
+        [
+          2891,
+          "safety:watchdog"
+        ],
+        [
+          2891,
+          "safety:joint_speed"
+        ],
+        [
+          2893,
+          "safety:ee_speed"
+        ],
+        [
+          2926,
+          "safety:ee_speed"
+        ],
+        [
+          3057,
+          "safety:joint_accel"
+        ],
+        [
+          3058,
+          "safety:ee_speed"
+        ],
+        [
+          3066,
+          "safety:ee_speed"
+        ],
+        [
+          3074,
+          "safety:joint_speed"
+        ],
+        [
+          3074,
+          "safety:joint_accel"
+        ],
+        [
+          3074,
+          "safety:ee_speed"
+        ],
+        [
+          3085,
+          "safety:watchdog"
+        ],
+        [
+          3088,
+          "safety:joint_speed"
+        ],
+        [
+          3224,
+          "safety:joint_speed"
+        ],
+        [
+          3224,
+          "safety:joint_accel"
+        ],
+        [
+          3232,
+          "safety:ee_speed"
+        ],
+        [
+          3234,
+          "safety:joint_accel"
+        ],
+        [
+          3260,
+          "safety:exception:BridgeError"
+        ]
+      ],
+      "targets": {
+        "domino_1": {
+          "pos": [
+            0.46447093851569665,
+            -0.0814983363154728,
+            0.0081
+          ],
+          "quat": [
+            0.6852908043553618,
+            -0.17428859247231673,
+            -0.6852908043553618,
+            -0.17428859247231673
+          ],
+          "yaw_offset": -0.49809568752842814
+        },
+        "domino_2": {
+          "pos": [
+            0.4002751968467084,
+            0.15069625004441387,
+            0.0081
+          ],
+          "quat": [
+            0.6556226627806742,
+            0.2648752990529288,
+            -0.6556226627806742,
+            0.2648752990529288
+          ],
+          "yaw_offset": 0.7679095961058722
+        },
+        "domino_3": {
+          "pos": [
+            0.37553609954667405,
+            -0.08543723717338855,
+            0.0081
+          ],
+          "quat": [
+            0.03363772785191524,
+            0.7063062390103605,
+            -0.03363772785191524,
+            0.7063062390103605
+          ],
+          "yaw_offset": 3.046414870891343
+        },
+        "domino_4": {
+          "pos": [
+            0.48040456148082394,
+            0.12778299015070863,
+            0.0081
+          ],
+          "quat": [
+            0.27528190936859576,
+            0.6513216335838847,
+            -0.27528190936859576,
+            0.6513216335838847
+          ],
+          "yaw_offset": 2.341833527495742
+        }
+      },
+      "measured": {
+        "domino_1.placed_dx": 0.11958472814962723,
+        "domino_1.placed_dy": 0.14040555191824036,
+        "domino_1.place_error": 0.044546183744539024,
+        "domino_1.placed_dyaw": 1.5707963267948966,
+        "domino_2.placed_dx": -0.11821300794159079,
+        "domino_2.placed_dy": 0.29131844650032707,
+        "domino_2.place_error": 0.07050873358183878,
+        "domino_2.placed_dyaw": 1.7191493132144142,
+        "domino_3.placed_dx": -0.04386222150575231,
+        "domino_3.placed_dy": -0.25384479825173817,
+        "domino_3.place_error": 0.06051896549016112,
+        "domino_3.placed_dyaw": -2.896613990462929,
+        "domino_4.placed_dx": 0.021410722040042907,
+        "domino_4.placed_dy": -0.0917993050036769,
+        "domino_4.place_error": 0.03959508111823766,
+        "domino_4.placed_dyaw": -0.9827937232473292
+      },
+      "arrays": "arrays/episode_28.npz",
+      "video": "video/episode_28.gif",
+      "critic": []
+    }
+  ],
+  "created_at": "2026-12-11T22:49:09+00:00"
+}

@@ -444,3 +444,22 @@ def test_a_domino_held_by_its_length_or_its_width_is_a_hold():
     t.held = "domino_4"
     assert t._holding(NS(gripper_width=0.0338))  # still held while the pads stay at the length
     assert not t._holding(NS(gripper_width=0.0)) and t._opening(NS(gripper_width=0.0)) <= t.empty  # slipped out
+
+
+def test_a_released_domino_is_measured_in_clear_view():
+    """Real trial 19 (2026-12-11): domino_4 relayed flat at a staging spot kept its booked centre 22 mm up
+    (flat it is 8 mm); the skill closed on air above it twice."""
+    from types import SimpleNamespace as NS
+
+    from skillforge.real.dominoes import DominoTablePerception
+
+    flat = np.array([0.7071, 0.0, 0.7071, 0.0])  # lying on its broad face
+    t = DominoTablePerception(NS(radius=0.0128, half_height=0.0254), None, "fixed", pad_gap=0.017)
+    t._reset_state()
+    booked, seen = np.array([0.387, 0.001, 0.022]), np.array([0.386, 0.002, 0.0081])
+    t.pos, t.quat, t.booked = {"domino_4": booked.copy()}, {"domino_4": flat.copy()}, {"domino_4"}
+    t._apply([NS(name="domino_4", xy=seen[:2], z=seen[2], quat=flat, tilt=1.57)], ee=None)
+    assert np.allclose(t.pos["domino_4"], seen) and not t.booked and "perception:settled:domino_4" in t.events
+    t._apply([NS(name="domino_4", xy=seen[:2] + 0.002, z=0.0083, quat=flat, tilt=1.57)], ee=None)
+    assert np.allclose(t.pos["domino_4"], seen)  # once measured, ordinary change detection again
+

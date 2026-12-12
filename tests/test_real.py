@@ -978,6 +978,45 @@ def test_self_motion_guard_lets_a_normal_reach_through():
     assert g.check(np.zeros(3), reach) is None  # not an arm: ignored
 
 
+def test_lab_arm_self_motion_threshold_sits_between_trial_14_and_the_bad_swings():
+    from skillforge.real.safety import REAL_ARM_SELF_MOTION_RATIO, SafetyLimits, lab_limits
+
+    assert SafetyLimits().self_motion_ratio == lab_limits(0.05).self_motion_ratio == 1.8  # twins unchanged
+    r = REAL_ARM_SELF_MOTION_RATIO
+    assert 1.85 < r < 2.04  # trial 14's posture change passes; the 20:19 session's end and trial 6 (2.8) trip
+
+
+def test_jerk_guard_stops_back_and_forth_and_lets_smooth_motion_through():
+    from skillforge.real.safety import JerkGuard
+
+    g = JerkGuard(6.0, 0.05)
+    q = np.zeros(7)
+    for k in range(40):  # smooth: one joint speeds up and slows down, never reverses
+        q = q + np.array([0.02 * np.sin(np.pi * k / 40), 0, 0, 0, 0, 0, 0])
+        assert g.check(q) is None
+    g.reset()
+    why = None
+    for k in range(40):  # stop-go jerk: two joints flip direction every two steps at 0.2 rad/s
+        s = 1.0 if (k // 2) % 2 == 0 else -1.0
+        q = q + s * np.array([0.0, 0.0, 0.0, 0.01, 0.0, 0.01, 0.0])
+        why = why or g.check(q)
+    assert why is not None and "jerk" in why
+
+
+def test_jerk_guard_is_on_for_the_real_arm_only():
+    from skillforge.real.safety import REAL_ARM_JERK_MAX, SafetyLimits, lab_limits
+
+    assert SafetyLimits().jerk_max is None and lab_limits(0.05).jerk_max is None  # twins and dry runs: off
+    assert 3.6 < REAL_ARM_JERK_MAX < 10.1  # above every good real run, below every bad one (JerkGuard)
+
+
+def test_real_arm_joint_speed_is_below_the_shudder_and_the_twins_keep_theirs():
+    from skillforge.real.safety import REAL_ARM_JOINT_SPEED, lab_limits
+
+    assert lab_limits(0.05).joint_speed == 0.4  # twins and dry runs unchanged
+    assert REAL_ARM_JOINT_SPEED <= 0.26  # trial 20 tracked smoothly at 0.19-0.26; trials 21-23 shuddered at 0.4
+
+
 def test_ctrl_c_stops_the_arm_and_keeps_the_record(stub_task, tmp_path):
     from skillforge.real.runner import Label, run_session
 

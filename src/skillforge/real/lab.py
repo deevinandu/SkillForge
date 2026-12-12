@@ -226,7 +226,16 @@ def make_lab_env(task: TaskSpec, *, extrinsics: str | Path, port: int = 8765, sp
             operator = TerminalOperator(show=pic)
     if robot is None:
         robot = FrankaBridgeRobotIO(port=port)
-    limits = lab_limits(speed)
+    import os
+    from dataclasses import replace
+
+    from .safety import REAL_ARM_JERK_MAX, REAL_ARM_JOINT_SPEED, REAL_ARM_SELF_MOTION_RATIO
+
+    # SKILLFORGE_SELF_MOTION_OFF=1: the operator turns the self-motion guard off for one session (at the
+    # e-stop; first used 2026-12-11 after domino trial 20). The default stays on.
+    ratio = float("inf") if os.environ.get("SKILLFORGE_SELF_MOTION_OFF") == "1" else REAL_ARM_SELF_MOTION_RATIO
+    limits = replace(lab_limits(speed), self_motion_ratio=ratio, jerk_max=REAL_ARM_JERK_MAX,
+                     joint_speed=REAL_ARM_JOINT_SPEED)  # real arm only
     # perception="once" (default): measure the table once per trial, then bookkeeping (see
     # real/background.py MeasureOnce: live estimates made the skill let go mid-lift on the arm, and
     # mid-carry on the twin; measure-once built the full pyramid on the twin for all three real

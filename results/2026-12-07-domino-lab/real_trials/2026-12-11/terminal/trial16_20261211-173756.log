@@ -1,0 +1,11 @@
+== 1. control PC
+starting the control-PC stack on iam-bashful (it opens terminals; type the password if asked)
+Control PC IP uname/address: student@iam-bashful
+Workstation IP address: iam-antonio
+Will not use password to ssh into control pc.
+Roscore is already running
+Will ssh to control PC and start franka-interface.
+Done
+Will ssh to control PC and start ROS action server.
+Will ssh to control PC and start ROS action server.
+Done

@@ -1,0 +1,15 @@
+== 1. control PC
+franka-interface is ready
+== 2. skill
+skill results/2026-12-07-domino-lab/skills/lab_cell_night_A5_r2.py:Scratch (version 0.4.2.A)
+version 0.4.2.A is already registered for franka_rebuild_fallen_dominoes_lab
+== 3. approval
+Approve franka_rebuild_fallen_dominoes_lab@0.4.2.A for the real arm as 'malavikm'? [y/N] approved franka_rebuild_fallen_dominoes_lab@0.4.2.A for hardware by malavikm (code 31925e4e5303)
+== 4. dry run (sim, the arm's safety layer), seeds 0-2
+seed 0: ik_failure in 1069 steps, safety: ['safety:ee_speed', 'safety:joint_accel', 'safety:joint_speed', 'safety:self_motion']
+seed 1: ik_failure in 1246 steps, safety: ['safety:ee_speed', 'safety:joint_accel', 'safety:joint_speed', 'safety:self_motion']
+seed 2: ik_failure in 1300 steps, safety: ['safety:ee_speed', 'safety:joint_accel', 'safety:joint_speed', 'safety:self_motion']
+scratch@0.4.2.A on franka_rebuild_fallen_dominoes_lab: 0/3 = 0% (95% CI 0%-56%); failures: ik_failure=3
+wrote /home/student/Echo_Project/SkillForge/runs/real/20261211-183705-dry-franka_rebuild_fallen_dominoes_lab
+== 5. real trial, seed 20, speed 0.05 m/s
+REAL ARM. Arm blue, table clear except the task's objects, someone at the e-stop? [y/N] aborted

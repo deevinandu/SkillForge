@@ -36,7 +36,15 @@ from skillforge.perception.estimators import quat_yaw, wrap
 from skillforge.sim import is_success
 from skillforge.sim.success import RestandTracker, SetupTracker
 
-from .safety import Safety, SafetyLimits, SelfMotionGuard, Watchdog, Workspace, WristGuard
+from .safety import (
+    JerkGuard,
+    Safety,
+    SafetyLimits,
+    SelfMotionGuard,
+    Watchdog,
+    Workspace,
+    WristGuard,
+)
 
 
 @dataclass
@@ -213,7 +221,9 @@ class _Arm:
         self.dt = 1.0 / task.control_hz
         self.watchdog = Watchdog(safety.limits.watchdog_periods * self.dt, clock)
         self.wrist = WristGuard(j6_max=safety.limits.wrist_j6_max)  # stops the arm before the wrist singularity
-        self.self_motion = SelfMotionGuard()  # stops the arm swinging its shoulder/elbow with the tool still
+        self.self_motion = SelfMotionGuard(ratio=safety.limits.self_motion_ratio)  # stops the arm swinging its shoulder/elbow with the tool still
+        jm = safety.limits.jerk_max  # stops the arm jerking back and forth (real arm only: lab.py)
+        self.jerk = JerkGuard(jm, self.dt) if jm is not None else None
         self.stopped: str | None = None  # why the arm was stopped, or None
         self.sample: dict[str, float] = {}
         self.targets: dict[str, Placement] = {}
@@ -231,6 +241,8 @@ class _Arm:
         self.safety.reset()
         self.wrist.reset()
         self.self_motion.reset()
+        if self.jerk is not None:
+            self.jerk.reset()
         self.stopped = None
         self.safety_log = []
         self.sample, self.targets = draw_placement(self.task, seed)
@@ -329,6 +341,11 @@ class _Arm:
         if self.safety.force_exceeded(state.ee_force):
             events.append("safety:force")
             self.stop("force")
+        if self.jerk is not None and self.stopped is None:
+            why = self.jerk.check(self._q_meas)
+            if why is not None:
+                events += ["safety:jerk", f"ik_failure:jerk ({why})"]
+                self.stop("jerk")
         self.safety_log += [(self._k, e) for e in events if e.startswith("safety:")]
         return self.observe(state), StepInfo(success=False, terminated=self.stopped is not None, events=events)
 

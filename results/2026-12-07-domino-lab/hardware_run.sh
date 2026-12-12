@@ -90,8 +90,12 @@ read -r -p "Approve $TASK_ID@$VERSION for the real arm as '$NAME'? [y/N] " ok
 [[ $ok == [yY] ]] || { echo "not approved; stopping"; exit 1; }
 "$PY" -m skillforge.real approve "$TASK" "$VERSION" --by "$NAME"
 
-echo "== 4. dry run (sim, the arm's safety layer), seeds 0-2"
-"$PY" -m skillforge.real run "$TASK" --skill "$VERSION" --dry-run --seeds 0-2
+if [[ ${DRY_RUN:-1} == 1 ]]; then
+    echo "== 4. dry run (sim, the arm's safety layer), seeds 0-2"
+    "$PY" -m skillforge.real run "$TASK" --skill "$VERSION" --dry-run --seeds 0-2
+else
+    echo "== 4. dry run SKIPPED (DRY_RUN=0)"
+fi
 
 echo "== 5. real trial, seed $SEED, speed $SPEED m/s"
 read -r -p "REAL ARM. Arm blue, table clear except the task's objects, someone at the e-stop? [y/N] " ok

@@ -36,6 +36,23 @@ class SafetyLimits:
     watchdog_periods: float = 2.0  # control periods without an action before the arm holds
     joint_accel: float | None = None  # rad/s^2 per joint; None = no acceleration limit
     wrist_j6_max: float = 2.90  # rad: WristGuard stops the arm at j6 >= this (see WristGuard)
+    self_motion_ratio: float = 1.8  # SelfMotionGuard's trip score (see SelfMotionGuard)
+    jerk_max: float | None = None  # JerkGuard's trip score on the MEASURED joints; None = off (see JerkGuard)
+
+
+# The REAL lab arm only (lab.py; the twins and dry runs keep lab_limits' 1.8). Operator's call, 2026-12-11,
+# at the e-stop: domino trial 14 was stopped at 1.85 by a deliberate posture change right after it stood a
+# domino; the 2026-12-10 20:19 session ended at 2.04 and trial 6's shaking scored 2.8: 1.95 still stops both.
+REAL_ARM_SELF_MOTION_RATIO = 1.95
+# The REAL lab arm only (lab.py), at the operator's request after domino trial 18 (2026-12-11): see JerkGuard.
+# 6.0 at first; raised to 9.0 by the operator after domino trial 21 tripped at 6.0 (a 0.3 s j1/j3 shudder
+# right after it stood a domino). At 9.0 the four bad runs (10.1-21.8) still trip, 0.2-0.7 s later.
+REAL_ARM_JERK_MAX = 9.0
+# The REAL lab arm only (lab.py): joints at most 0.25 rad/s (lab_limits: 0.4). Domino trials 21-23
+# (2026-12-11): j1 and j3 turning against each other at the 0.4 rad/s cap (smooth commands) made the arm
+# shudder, measured j1 swinging -2.1..+0.9 rad/s, three runs in a row; trial 20 did the same motion at
+# 0.19-0.26 rad/s and tracked smoothly (measured j1 -0.01..0.34).
+REAL_ARM_JOINT_SPEED = 0.25
 
 
 def lab_limits(speed: float) -> SafetyLimits:
@@ -235,6 +252,49 @@ class SelfMotionGuard:
         if score > self.ratio:
             return (f"self-motion: joints 1-4 moved {travel:.2f} rad in {self.window} steps while the tool "
                     f"moved {moved * 1000:.0f} mm and turned {turned:.2f} rad")
+        return None
+
+
+class JerkGuard:
+    """The arm jerking back and forth: joints reversing direction hard, again and again. Domino trial 18
+    (2026-12-11) jerked stop-go between two postures until the operator pressed the e-stop; trial 11
+    (2026-12-10) jerked at 15 s; can trial 1 (2026-12-10) swung down to the table. None of the existing
+    checks fired.
+
+    `check(q)` takes the MEASURED joints each step and returns why, or None. Score: over the last `window`
+    steps, the sum over joints of |change of velocity| at every step where a joint's velocity changes sign
+    with both sides above `vmin` rad/s. Measured on every real session with arrays (12-10 and 12-11):
+    every good run <= 3.6; can trial 1 10.1, domino trial 17 (at the controller's own stop) 11.9,
+    trial 11 20.8, trial 18 21.8. A trip score of 6 stops all four and none of the good runs."""
+
+    def __init__(self, max_score: float, dt: float, window: int = 40, vmin: float = 0.02):
+        self.max_score, self.dt, self.window, self.vmin = float(max_score), float(dt), int(window), float(vmin)
+        self.reset()
+
+    def reset(self) -> None:
+        self._q: np.ndarray | None = None
+        self._v: np.ndarray | None = None
+        self._hits: list[float] = []
+
+    def check(self, q) -> str | None:
+        q = np.asarray(q, dtype=float)[:7]
+        if q.size < 7:
+            return None
+        hit = 0.0
+        if self._q is not None:
+            v = (q - self._q) / self.dt
+            if self._v is not None:
+                rev = (np.sign(v) != np.sign(self._v)) & (np.abs(v) > self.vmin) & (np.abs(self._v) > self.vmin)
+                hit = float(np.abs(v - self._v)[rev].sum())
+            self._v = v
+        self._q = q.copy()
+        self._hits.append(hit)
+        if len(self._hits) > self.window:
+            self._hits.pop(0)
+        score = sum(self._hits)
+        if score > self.max_score:
+            return (f"jerk: joints reversed hard {sum(1 for h in self._hits if h > 0)} times in "
+                    f"{self.window} steps (score {score:.1f} > {self.max_score:.1f})")
         return None
 
 

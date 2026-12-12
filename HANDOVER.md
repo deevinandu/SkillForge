@@ -198,3 +198,17 @@ Entry format: `- YYYY-MM-DD · track · done · next · gotchas`.
   - **Final clear-view check** (`RealEnv.clear_view_check`, called by `run_trial` only when a trial runs out of steps with no verdict, no crash and no stop): lifts the open hand to 0.45 m, takes it to the home tool pose (out of the camera's view) and lets the estimator judge for up to 200 steps. For can trials 4-5, where the last can finished seconds before the budget. Unit-tested only; the next real cans run is its first real test.
   - **More known failures that predate today (also failing at 6240a81):** 7 tests in `tests/test_lab_env.py` (the old lab-pyramid dry runs).
   - **Night of 2026-12-11:** domino trials 12-13 (lab PC round-2 code, 0.1.8): the wrist fix held on the real arm; domino_4 near the base is the blocker (j6 at 2.60 and j4 at -3.00, the hand cannot get down; closes in the air). Trial 12 picked and stood one domino. Perception now books a hold by the domino's length too. Laptops run overnight forges from `skills/lab_cell_tilt_D1.py` (run D round 1: ARRIVE_GUARD, RELAY_FLIP) per `results/2026-12-07-domino-lab/OVERNIGHT_2026-12-11.md`. The lab PC's run D keeps going locally (results not pushed until the morning). The arm was left stopped where trial 13 ended (not homed).
+
+## 2026-12-11 evening, track domino-lab (lab PC): real trials 14-25, hardware fixes
+- Real trials 14-25 (results/2026-12-07-domino-lab/real_trials/2026-12-11/README.md). Best: trial 25 (seed 26) stood
+  domino_4 on spot 4 and domino_3 on spot 3 (one knocked over later); trials 21-23 stood domino_4 on spot 4 (trial 22
+  within 2 mm). MP4s of 22, 23, 25 on the lab PC in runs/real/videos/ (not in git).
+- Skills (hand-made from laptop A's night_A5_r2, 14/50): lab_cell_A5_hwfix.py 0.4.3.hw (j4 floor -2.90, runtime IK
+  warm-started from the last command, shelf-ghost filter; lab twin 8/50), hwfix2 0.4.4.hw (+ joint-space unwind
+  between dominoes; 7/50), hwfix3 0.4.5.hw (+ soft release and part-open fingers near a standing domino;
+  UNTESTED on the arm; fails seed 26 in the twin, 1 seed only).
+- Real arm only (lab.py; twins and dry runs unchanged): JerkGuard on measured joints (9.0), joints <= 0.25 rad/s,
+  self-motion guard 1.95 and SKILLFORGE_SELF_MOTION_OFF=1 per session; hardware_run.sh DRY_RUN=0 skips the dry run.
+- Perception: a released domino is re-measured at the first clear view (was: kept the hand's release height).
+- Open: joint 5 held ~30 s twice folded near the base (cause unknown); the 0.4.5 finger cap needs a twin check
+  over 50 seeds; laptops B/C camera forges; this PC's forge runs/forge_real_fix (notes include trials 14-25).
