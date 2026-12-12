@@ -78,7 +78,8 @@ class LabTwinEnv:
         from .safety import WristGuard
 
         j6 = joint_limits.wrist_j6_max if joint_limits is not None else WristGuard().j6_max  # the arm's measured limit
-        self.wrist = WristGuard(j6_max=j6) if wrist_guard else None
+        j4 = joint_limits.j4_min if joint_limits is not None else None
+        self.wrist = WristGuard(j6_max=j6, j4_min=j4) if wrist_guard else None
         # franka_walls: end the episode where franka-interface ends the real skill (safety.FRANKA_WALLS)
         self.franka_walls = bool(franka_walls)
         # cal_z: ((lo, hi) height error at x = CAL_X0, (lo, hi) its slope per metre of x), drawn per

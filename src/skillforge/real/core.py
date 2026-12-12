@@ -220,7 +220,7 @@ class _Arm:
         self.sleep = sleep
         self.dt = 1.0 / task.control_hz
         self.watchdog = Watchdog(safety.limits.watchdog_periods * self.dt, clock)
-        self.wrist = WristGuard(j6_max=safety.limits.wrist_j6_max)  # stops the arm before the wrist singularity
+        self.wrist = WristGuard(j6_max=safety.limits.wrist_j6_max, j4_min=safety.limits.j4_min)  # stops the arm before the wrist singularity
         self.self_motion = SelfMotionGuard(ratio=safety.limits.self_motion_ratio)  # stops the arm swinging its shoulder/elbow with the tool still
         jm = safety.limits.jerk_max  # stops the arm jerking back and forth (real arm only: lab.py)
         self.jerk = JerkGuard(jm, self.dt) if jm is not None else None

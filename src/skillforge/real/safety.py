@@ -38,21 +38,13 @@ class SafetyLimits:
     wrist_j6_max: float = 2.90  # rad: WristGuard stops the arm at j6 >= this (see WristGuard)
     self_motion_ratio: float = 1.8  # SelfMotionGuard's trip score (see SelfMotionGuard)
     jerk_max: float | None = None  # JerkGuard's trip score on the MEASURED joints; None = off (see JerkGuard)
+    j4_min: float | None = None  # rad: WristGuard stops the arm at j4 <= this; None = the model's own range
 
 
-# The REAL lab arm only (lab.py; the twins and dry runs keep lab_limits' 1.8). Operator's call, 2026-12-11,
-# at the e-stop: domino trial 14 was stopped at 1.85 by a deliberate posture change right after it stood a
-# domino; the 2026-12-10 20:19 session ended at 2.04 and trial 6's shaking scored 2.8: 1.95 still stops both.
-REAL_ARM_SELF_MOTION_RATIO = 1.95
 # The REAL lab arm only (lab.py), at the operator's request after domino trial 18 (2026-12-11): see JerkGuard.
 # 6.0 at first; raised to 9.0 by the operator after domino trial 21 tripped at 6.0 (a 0.3 s j1/j3 shudder
 # right after it stood a domino). At 9.0 the four bad runs (10.1-21.8) still trip, 0.2-0.7 s later.
 REAL_ARM_JERK_MAX = 9.0
-# The REAL lab arm only (lab.py): joints at most 0.25 rad/s (lab_limits: 0.4). Domino trials 21-23
-# (2026-12-11): j1 and j3 turning against each other at the 0.4 rad/s cap (smooth commands) made the arm
-# shudder, measured j1 swinging -2.1..+0.9 rad/s, three runs in a row; trial 20 did the same motion at
-# 0.19-0.26 rad/s and tracked smoothly (measured j1 -0.01..0.34).
-REAL_ARM_JOINT_SPEED = 0.25
 
 
 def lab_limits(speed: float) -> SafetyLimits:
@@ -65,8 +57,17 @@ def lab_limits(speed: float) -> SafetyLimits:
     0.5 rad/s with an instant start. So: joints at most 0.4 rad/s (also under the bridge's own
     0.5 rad/s clamp, which the can run hit on every step), 1.5 rad/s^2, the hand turning at most
     0.5 rad/s. The wrist guard at j6 2.70 rad (WristGuard: the runs that went wrong held j6 at 2.70-2.80,
-    the good ones stayed at or below 2.65)."""
-    return SafetyLimits(ee_speed=speed, ee_ang_speed=0.5, joint_speed=0.4, joint_accel=1.5, wrist_j6_max=2.70)
+    the good ones stayed at or below 2.65).
+
+    2026-12-11 (domino trials 20-25, the twins changed to match on the operator's say-so): joints at most
+    0.25 rad/s: j1 and j3 turning against each other at the 0.4 cap (smooth commands) made the arm shudder in
+    trials 21-23 (measured j1 swinging -2.1..+0.9 rad/s); trial 20 did the same motion at 0.19-0.26 rad/s and
+    tracked within 0.03 rad, and trial 25 ran 6 min at 0.25 without a shudder. j4 floor -2.95: the arm's own
+    controller ended the skill at j4 -2.99 (trial 17) and froze at -3.00 (trial 9); the sim arm goes to -3.07.
+    Self-motion 1.95: trial 14's deliberate posture change after a stand scored 1.85 (the 1.8 line stopped a
+    good run); the bad swings score 2.04 (2026-12-10 20:19) and 2.8 (trial 6)."""
+    return SafetyLimits(ee_speed=speed, ee_ang_speed=0.5, joint_speed=0.25, joint_accel=1.5, wrist_j6_max=2.70,
+                        self_motion_ratio=1.95, j4_min=-2.95)
 
 
 @dataclass(frozen=True)
@@ -182,8 +183,10 @@ class WristGuard:
     under the old 2.90 (set from trial 1 of 2026-12-09, which shook at 2.9-3.05). At 2.70 the guard
     stops trial 6 at 116.7 s, before its swing (~121 s), and trial 11 as its shaking began."""
 
-    def __init__(self, j6_max: float = 2.90, flips: int = 3, window: int = 10, jump: float = 0.02):
+    def __init__(self, j6_max: float = 2.90, flips: int = 3, window: int = 10, jump: float = 0.02,
+                 j4_min: float | None = None):
         self.j6_max, self.flips, self.window, self.jump = float(j6_max), int(flips), int(window), float(jump)
+        self.j4_min = None if j4_min is None else float(j4_min)  # lab_limits: -2.95, where the real arm's controller gives up
         self.reset()
 
     def reset(self) -> None:
@@ -199,6 +202,8 @@ class WristGuard:
         why = None
         if q[5] >= self.j6_max:
             why = f"j6 {q[5]:.2f} rad >= {self.j6_max:.2f}"
+        elif self.j4_min is not None and q[3] <= self.j4_min:
+            why = f"j4 {q[3]:.2f} rad <= {self.j4_min:.2f} (the lab arm's controller ends the skill near -3.0)"
         if self._prev is not None:
             d = q - self._prev
             if abs(d[4]) > self.jump and abs(d[6]) > self.jump and np.sign(d[4]) != np.sign(d[6]):

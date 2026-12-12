@@ -950,7 +950,7 @@ def test_lab_limits_are_the_measured_ones():
     from skillforge.real.safety import lab_limits
 
     lim = lab_limits(0.1)
-    assert (lim.ee_speed, lim.joint_speed, lim.joint_accel, lim.ee_ang_speed) == (0.1, 0.4, 1.5, 0.5)
+    assert (lim.ee_speed, lim.joint_speed, lim.joint_accel, lim.ee_ang_speed) == (0.1, 0.25, 1.5, 0.5)  # 0.25 since 2026-12-11
 
 
 def test_self_motion_guard_stops_a_shoulder_swing_with_the_tool_still():
@@ -979,10 +979,10 @@ def test_self_motion_guard_lets_a_normal_reach_through():
 
 
 def test_lab_arm_self_motion_threshold_sits_between_trial_14_and_the_bad_swings():
-    from skillforge.real.safety import REAL_ARM_SELF_MOTION_RATIO, SafetyLimits, lab_limits
+    from skillforge.real.safety import SafetyLimits, lab_limits
 
-    assert SafetyLimits().self_motion_ratio == lab_limits(0.05).self_motion_ratio == 1.8  # twins unchanged
-    r = REAL_ARM_SELF_MOTION_RATIO
+    assert SafetyLimits().self_motion_ratio == 1.8  # generic default
+    r = lab_limits(0.05).self_motion_ratio  # the lab arm and its twins
     assert 1.85 < r < 2.04  # trial 14's posture change passes; the 20:19 session's end and trial 6 (2.8) trip
 
 
@@ -1011,10 +1011,16 @@ def test_jerk_guard_is_on_for_the_real_arm_only():
 
 
 def test_real_arm_joint_speed_is_below_the_shudder_and_the_twins_keep_theirs():
-    from skillforge.real.safety import REAL_ARM_JOINT_SPEED, lab_limits
+    from skillforge.real.safety import SafetyLimits, WristGuard, lab_limits
 
-    assert lab_limits(0.05).joint_speed == 0.4  # twins and dry runs unchanged
-    assert REAL_ARM_JOINT_SPEED <= 0.26  # trial 20 tracked smoothly at 0.19-0.26; trials 21-23 shuddered at 0.4
+    assert SafetyLimits().joint_speed == 1.0  # generic default
+    assert lab_limits(0.05).joint_speed <= 0.26  # trial 20 tracked smoothly at 0.19-0.26; trials 21-23 shuddered at 0.4
+    g = WristGuard(j6_max=2.70, j4_min=lab_limits(0.05).j4_min)  # the lab arm's controller gave up at j4 -2.99 / -3.00
+    q = np.array([0.0, 0.0, 0.0, -2.90, 0.0, 2.0, 0.0])
+    assert g.check(q) is None
+    q[3] = -2.96
+    assert "j4" in (g.check(q) or "")
+    assert WristGuard().j4_min is None  # generic arms keep the model's own range
 
 
 def test_ctrl_c_stops_the_arm_and_keeps_the_record(stub_task, tmp_path):
