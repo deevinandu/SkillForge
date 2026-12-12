@@ -206,7 +206,7 @@ Entry format: `- YYYY-MM-DD · track · done · next · gotchas`.
 - Skills (hand-made from laptop A's night_A5_r2, 14/50): lab_cell_A5_hwfix.py 0.4.3.hw (j4 floor -2.90, runtime IK
   warm-started from the last command, shelf-ghost filter; lab twin 8/50), hwfix2 0.4.4.hw (+ joint-space unwind
   between dominoes; 7/50), hwfix3 0.4.5.hw (+ soft release and part-open fingers near a standing domino;
-  UNTESTED on the arm; fails seed 26 in the twin, 1 seed only).
+  trial 26: released in the air at spot 4 twice; DO NOT USE on the arm; fails seed 26 in the twin).
 - Real arm only (lab.py; twins and dry runs unchanged): JerkGuard on measured joints (9.0), joints <= 0.25 rad/s,
   self-motion guard 1.95 and SKILLFORGE_SELF_MOTION_OFF=1 per session; hardware_run.sh DRY_RUN=0 skips the dry run.
 - Perception: a released domino is re-measured at the first clear view (was: kept the hand's release height).

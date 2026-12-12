@@ -19,3 +19,4 @@ trials 22, 23 and 25 are in `runs/real/videos/` on the lab PC. Finger readings: 
 | 23 | 0.4.4.hw | 26 | 1 | jerk guard (11.1) | D4 stood on spot 4; same shudder (j1/j3 at the 0.4 rad/s cap); j5 held ~30 s |
 | 24 | 0.4.4.hw | 26 | 0 | force stop | first real-arm run at 0.25 rad/s joints; j5 held at 0.20 rad 36-72 s (audible); D4 to staging |
 | 25 | 0.4.4.hw | 26 | 2 (1 at end) | operator | D4 stood on spot 4 (126 s), knocked over ~190 s by the open fingers re-gripping the domino lying at spot 3; D3 stood on spot 3 (341 s), standing at the end; no shudder all run |
+| 26 | 0.4.5.hw | 26 | 0 | operator (window closed) | D4 picked, staged, re-gripped across the width, then over spot 4 it rotated upright and OPENED AT 12.5 cm (twice, re-picking in between); the soft-release/finger-cap change broke the stand: do not use 0.4.5.hw on the arm |
