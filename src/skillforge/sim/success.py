@@ -58,26 +58,38 @@ def tilt_of(quat: np.ndarray) -> float:
 STOOD_TILT = 0.15  # radians: "upright again" for object_toppled(restood=True)
 
 
+def end_tilt(quat: np.ndarray) -> float:
+    """Angle in [0, pi/2] between world up and the body's z axis taken either way: a domino stood
+    on either end is upright (0). Its two ends are identical, so neither the camera nor the real
+    arm can tell which one is the body's +z."""
+    t = tilt_of(quat)
+    return min(t, float(np.pi) - t)
+
+
 class RestandTracker:
     """For `object_toppled` leaves with `restood`: which objects have fallen (tilt >= the leaf's
-    min_tilt) and afterwards stood upright again (tilt <= STOOD_TILT). Envs call `update` with
-    TRUE orientations every step; it returns 'fell:<obj>' / 'restood:<obj>' events, once each."""
+    min_tilt) and afterwards stood upright again (tilt <= STOOD_TILT), on either end (`end_tilt`).
+    `up[obj]` is +1 if it was restood with its body z up, -1 if on its other end; `toppled` reads
+    the fall direction from that end. Envs call `update` with TRUE orientations every step; it
+    returns 'fell:<obj>' / 'restood:<obj>' events, once each."""
 
     def __init__(self, task: TaskSpec):
         self.leaves = {c.object: c for c in success_conditions(task.success)
                        if isinstance(c, ObjectToppled) and c.restood}
         self.fell: set[str] = set()
         self.restood: set[str] = set()
+        self.up: dict[str, float] = {}
 
     def update(self, quats: dict[str, np.ndarray]) -> list[str]:
         out = []
         for name, leaf in self.leaves.items():
-            t = tilt_of(quats[name])
+            t = end_tilt(quats[name])
             if name not in self.fell and t >= leaf.min_tilt:
                 self.fell.add(name)
                 out.append(f"fell:{name}")
             elif name in self.fell and name not in self.restood and t <= STOOD_TILT:
                 self.restood.add(name)
+                self.up[name] = 1.0 if up_axis(quats[name])[2] >= 0 else -1.0
                 out.append(f"restood:{name}")
         return out
 
@@ -127,9 +139,12 @@ class SetupTracker:
 
 
 def toppled(s: ObjectToppled, task: TaskSpec, pos: np.ndarray, quat: np.ndarray,
-            restood: set[str] | None = None, after_setup: set[str] | None = None) -> bool:
+            restood: set[str] | None = None, after_setup: set[str] | None = None,
+            restood_up: dict[str, float] | None = None) -> bool:
     """The `object_toppled` leaf on one object's TRUE pose (and, with `restood` / `from_region`,
-    its history)."""
+    its history). With `restood`, the tilt and fall direction are those of the end that was up
+    when it was restood (`restood_up`, from `RestandTracker.up`; without it, the end that is up
+    now)."""
     if s.from_region is not None:
         if after_setup is None:
             raise ValueError("object_toppled(from_region=...) needs the env's SetupTracker: pass after_setup= to is_success")
@@ -141,6 +156,9 @@ def toppled(s: ObjectToppled, task: TaskSpec, pos: np.ndarray, quat: np.ndarray,
         if s.object not in restood:
             return False
     z = up_axis(quat)
+    if s.restood:
+        sign = (restood_up or {}).get(s.object)
+        z = z * (sign if sign is not None else (1.0 if z[2] >= 0 else -1.0))
     if float(np.arccos(np.clip(z[2], -1.0, 1.0))) < s.min_tilt:
         return False
     if s.direction is not None:
@@ -200,6 +218,7 @@ def _leaf(
     restood: set[str] | None = None,
     cs: ContactState | None = None,
     after_setup: set[str] | None = None,
+    restood_up: dict[str, float] | None = None,
 ) -> bool:
     if isinstance(s, ObjectHung):
         return _hung(task, s, pos, cs)
@@ -209,7 +228,7 @@ def _leaf(
     if isinstance(s, ObjectToppled):
         if quats is None:
             raise ValueError("object_toppled needs true object orientations: pass quats= to is_success")
-        return toppled(s, task, p, quats[s.object], restood, after_setup)
+        return toppled(s, task, p, quats[s.object], restood, after_setup, restood_up)
     if isinstance(s, ObjectInRegion):
         r = task.scene.region(s.region)
         return bool(np.all(np.abs(p - np.asarray(r.center)) <= np.asarray(r.half_extents)))
@@ -234,6 +253,7 @@ def is_success(
     restood: set[str] | None = None,
     contacts: ContactState | None = None,
     after_setup: set[str] | None = None,
+    restood_up: dict[str, float] | None = None,
 ) -> bool:
     """Evaluate on TRUE object positions (not noisy observations). AllOf: every leaf at once.
 
@@ -243,12 +263,13 @@ def is_success(
     `contacts`: orientations, contacts and speeds, needed by object_hung only. This is the
     condition at one instant; for object_hung the env also requires it to hold for
     `hold_steps(task)` steps in a row. `after_setup`: `SetupTracker.after_setup`, needed by
-    object_toppled leaves with `from_region`."""
+    object_toppled leaves with `from_region`. `restood_up`: `RestandTracker.up`, which end of
+    each restood object was up."""
     if colors is None:
         colors = {o.name: o.color for o in task.scene.objects if o.color and not o.fixed}
     if quats is None and contacts is not None:
         quats = contacts.quats
     return all(
-        _leaf(task, s, true_obj_pos, start_obj_pos, colors, quats, restood, contacts, after_setup)
+        _leaf(task, s, true_obj_pos, start_obj_pos, colors, quats, restood, contacts, after_setup, restood_up)
         for s in success_conditions(task.success)
     )

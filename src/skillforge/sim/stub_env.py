@@ -91,7 +91,7 @@ class StubEnv:
         events += self._restand.update(self._quat)
         events += self._setup.update(self._obj, self._quat, {self._held} if self._held else set())
         info = StepInfo(
-            success=is_success(self.task, self._obj, self._start, quats=self._quat, restood=self._restand.restood,
+            success=is_success(self.task, self._obj, self._start, quats=self._quat, restood=self._restand.restood, restood_up=self._restand.up,
                                after_setup=self._setup.after_setup),
             terminated=any(p[2] < TABLE_Z - 0.05 for p in self._obj.values()),
             events=events,

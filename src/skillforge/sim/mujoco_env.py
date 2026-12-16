@@ -491,7 +491,7 @@ class MujocoEnv:
         if self._setup.leaves:
             events += self._setup.update(pos, quats, {n for n in self._setup.leaves if self._fingers_touch(n)})
         now = not self._unstable_seen and is_success(
-            self.task, pos, self._start, colors=self._colors, quats=quats, restood=self._restand.restood,
+            self.task, pos, self._start, colors=self._colors, quats=quats, restood=self._restand.restood, restood_up=self._restand.up,
             after_setup=self._setup.after_setup,
             contacts=self._contact_state() if self._need_contacts else None,
         )
