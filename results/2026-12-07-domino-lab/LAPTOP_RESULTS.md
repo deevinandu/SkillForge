@@ -10,3 +10,4 @@ A night_A5 r2: 14/50 accepted; builds on A night_A4 r1 (8/50): side-lying domino
 ## Camera-twin forges, 2026-12-11 (A: runs/cam_A1 on laptop A; B and C: see FAILURE_NOTES_cam_B/C.md for their focus)
 One line per round that beats the best camera-twin score so far (start: 0/50).
 A dec14_cam2 r8: 2/50 rejected; camera twin; stands each domino at its own lane point and pushes it over at once (TOPPLE_EACH) instead of building the row on the spots; first nonzero camera-twin score; arrive guard kept: yes
+A dec15_cam4 r0: 20/50 on the camera twin (95% CI 28%-54%) for lab_cell_dec14_cam2_r8.py (0.4.8.A, unchanged code), judged with dominoes restood on either end (7f552d2); was 2/50 under the old judge; fails: collision 23, grasp_slip 4, ik_failure 3
