@@ -384,11 +384,13 @@ class ObjectToppled(Spec):
     - `region`: its centre lies inside this region (e.g. the lane the chain stands in);
     - `restood`: it must have fallen (tilt >= `min_tilt`) and then stood upright again (tilt
       <= 0.15 rad) earlier in the episode: for "rebuild the fallen chain and topple it again",
-      where the start already looks toppled. The env tracks it on true poses.
+      where the start already looks toppled. The env tracks it on true poses. A box stands on
+      either end (its ends are identical); tilt and `direction` are then taken from the end that
+      was up the last time it stood.
     - `from_region`: it must have fallen from its set-up place, after the whole set-up was done:
       its current fall (the last time its tilt rose above 0.15 rad) began after the latest step at
       which EVERY object of this task's `object_toppled` leaves with a `from_region` stood upright
-      (tilt <= 0.15 rad) with its centre inside its own `from_region`, none touched by the
+      (tilt <= 0.15 rad, on either end) with its centre inside its own `from_region`, none touched by the
       gripper. E.g. "set the dominoes up on their spots, then topple the row": a domino knocked
       over while the row was still being built does not count unless the row is rebuilt (every
       domino standing on its spot again) before it falls. The env tracks it on true poses.

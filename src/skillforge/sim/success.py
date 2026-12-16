@@ -69,7 +69,7 @@ def end_tilt(quat: np.ndarray) -> float:
 class RestandTracker:
     """For `object_toppled` leaves with `restood`: which objects have fallen (tilt >= the leaf's
     min_tilt) and afterwards stood upright again (tilt <= STOOD_TILT), on either end (`end_tilt`).
-    `up[obj]` is +1 if it was restood with its body z up, -1 if on its other end; `toppled` reads
+    `up[obj]` is +1 if it last stood with its body z up, -1 if on its other end; `toppled` reads
     the fall direction from that end. Envs call `update` with TRUE orientations every step; it
     returns 'fell:<obj>' / 'restood:<obj>' events, once each."""
 
@@ -87,10 +87,11 @@ class RestandTracker:
             if name not in self.fell and t >= leaf.min_tilt:
                 self.fell.add(name)
                 out.append(f"fell:{name}")
-            elif name in self.fell and name not in self.restood and t <= STOOD_TILT:
-                self.restood.add(name)
+            elif name in self.fell and t <= STOOD_TILT:
                 self.up[name] = 1.0 if up_axis(quats[name])[2] >= 0 else -1.0
-                out.append(f"restood:{name}")
+                if name not in self.restood:
+                    self.restood.add(name)
+                    out.append(f"restood:{name}")
         return out
 
 
@@ -116,7 +117,7 @@ class SetupTracker:
             return []
         self.step += 1
         out = []
-        tilts = {n: tilt_of(quats[n]) for n in self.leaves}
+        tilts = {n: end_tilt(quats[n]) for n in self.leaves}  # a domino stands on either end
         for n, t in tilts.items():
             if t > STOOD_TILT:
                 self.fall_start.setdefault(n, self.step)

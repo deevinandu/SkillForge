@@ -357,7 +357,8 @@
         ],
         "dir_tol": 0.8,
         "region": "lane",
-        "restood": true
+        "restood": true,
+        "from_region": "spot_domino_1"
       },
       {
         "kind": "object_toppled",
@@ -369,7 +370,8 @@
         ],
         "dir_tol": 0.8,
         "region": "lane",
-        "restood": true
+        "restood": true,
+        "from_region": "spot_domino_2"
       },
       {
         "kind": "object_toppled",
@@ -381,7 +383,8 @@
         ],
         "dir_tol": 0.8,
         "region": "lane",
-        "restood": true
+        "restood": true,
+        "from_region": "spot_domino_3"
       },
       {
         "kind": "object_toppled",
@@ -393,7 +396,8 @@
         ],
         "dir_tol": 0.8,
         "region": "lane",
-        "restood": true
+        "restood": true,
+        "from_region": "spot_domino_4"
       }
     ]
   },
